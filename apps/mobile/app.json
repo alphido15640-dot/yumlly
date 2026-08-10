@@ -1,0 +1,56 @@
+{
+  "expo": {
+    "name": "Yumlly",
+    "slug": "yumlly",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "yumlly",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFC00"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.yumlly.app"
+    },
+    "android": {
+      "package": "com.yumlly.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFC00"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.VIBRATE"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Yumlly uses your photos for AI food snaps & workout posts.",
+          "cameraPermission": "Yumlly uses your camera to capture food snaps and gym flexes."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "e47f19da-9393-4681-aa0e-ad194e5e27dc"
+      }
+    },
+    "owner": "alphido"
+  }
+}

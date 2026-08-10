@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Yumlly</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg-dark: #090d16;
+        --surface: #121826;
+        --surface-card: #182032;
+        --surface-glass: rgba(24, 32, 50, 0.88);
+        --border-glow: rgba(0, 242, 254, 0.22);
+        --border-subtle: rgba(255, 255, 255, 0.08);
+        --teal-neon: #00f2fe;
+        --cyan-electric: #4facfe;
+        --teal-deep: #00a7a5;
+        --emerald-glow: #10b981;
+        --coral-neon: #ff5353;
+        --purple-neon: #a855f7;
+        --yellow-gold: #facc15;
+        --text-primary: #f8fafc;
+        --text-secondary: #8e9bae;
+      }
+
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+
+      body {
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        background: var(--bg-dark);
+        color: var(--text-primary);
+        background-image: 
+          radial-gradient(circle at 15% 15%, rgba(0, 242, 254, 0.08) 0%, transparent 40%),
+          radial-gradient(circle at 85% 85%, rgba(168, 85, 247, 0.06) 0%, transparent 40%);
+        background-attachment: fixed;
+      }
+
+      button, input { font: inherit; }
+
+      .workspace {
+        min-height: 100vh;
+        display: grid;
+        grid-template-columns: minmax(300px, 440px) minmax(360px, 1fr);
+        gap: 36px;
+        padding: 36px;
+        align-items: center;
+      }
+
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 24px;
+      }
+
+      .brand-lockup {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .brand-mark {
+        width: 54px;
+        height: 54px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, var(--teal-neon), var(--cyan-electric));
+        color: var(--bg-dark);
+        display: grid;
+        place-items: center;
+        font-weight: 900;
+        font-size: 26px;
+        box-shadow: 0 0 24px rgba(0, 242, 254, 0.4);
+      }
+
+      .eyebrow {
+        color: var(--teal-neon);
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-size: 11px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(34px, 4.8vw, 54px);
+        line-height: 1.05;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        background: linear-gradient(135deg, #ffffff 40%, var(--teal-neon) 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      .sidebar p {
+        margin: 0;
+        color: var(--text-secondary);
+        font-size: 15px;
+        line-height: 1.6;
+      }
+
+      .nav-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .nav-button {
+        border: 1px solid var(--border-glow);
+        background: var(--surface-glass);
+        backdrop-filter: blur(12px);
+        color: var(--text-primary);
+        min-height: 48px;
+        border-radius: 14px;
+        font-weight: 800;
+        font-size: 13px;
+        cursor: pointer;
+        transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+
+      .nav-button.active,
+      .nav-button:hover {
+        background: linear-gradient(135deg, rgba(0, 242, 254, 0.15), rgba(79, 172, 254, 0.25));
+        border-color: var(--teal-neon);
+        color: var(--teal-neon);
+        box-shadow: 0 0 20px rgba(0, 242, 254, 0.2);
+        transform: translateY(-2px);
+      }
+
+      .phone-wrap {
+        display: grid;
+        place-items: center;
+      }
+
+      .phone {
+        width: min(390px, 100%);
+        height: 812px;
+        background: #000000;
+        border-radius: 46px;
+        padding: 12px;
+        box-shadow: 
+          0 30px 80px rgba(0, 0, 0, 0.7),
+          0 0 40px rgba(0, 242, 254, 0.15);
+        border: 3px solid rgba(0, 242, 254, 0.3);
+      }
+
+      .phone-screen {
+        position: relative;
+        height: 100%;
+        overflow: hidden;
+        border-radius: 36px;
+        background: var(--bg-dark);
+      }
+
+      .screen {
+        display: none;
+        height: 100%;
+        overflow-y: auto;
+        padding: 16px 16px 96px;
+        scroll-behavior: smooth;
+      }
+
+      .screen.active { display: block; }
+
+      .app-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+        background: var(--surface-glass);
+        backdrop-filter: blur(16px);
+        border-radius: 18px;
+        border: 1px solid var(--border-glow);
+      }
+
+      .app-logo {
+        font-size: 20px;
+        font-weight: 900;
+        color: var(--teal-neon);
+        letter-spacing: -0.02em;
+      }
+
+      .score-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: rgba(0, 242, 254, 0.12);
+        border: 1px solid rgba(0, 242, 254, 0.3);
+        color: var(--teal-neon);
+        padding: 4px 12px;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      .mode-switcher {
+        display: flex;
+        background: var(--surface-card);
+        border: 1px solid var(--border-glow);
+        border-radius: 16px;
+        padding: 4px;
+        margin-bottom: 12px;
+      }
+
+      .mode-btn {
+        flex: 1;
+        height: 40px;
+        border: 0;
+        border-radius: 12px;
+        background: transparent;
+        color: var(--text-secondary);
+        font-weight: 800;
+        font-size: 12px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .mode-btn.active {
+        background: linear-gradient(135deg, rgba(0, 242, 254, 0.2), rgba(79, 172, 254, 0.25));
+        border: 1px solid var(--teal-neon);
+        color: var(--teal-neon);
+      }
+
+      .card {
+        background: var(--surface-card);
+        border: 1px solid var(--border-glow);
+        border-radius: 20px;
+        padding: 16px;
+        margin-bottom: 12px;
+      }
+
+      .cta-btn {
+        width: 100%;
+        min-height: 52px;
+        border-radius: 26px;
+        background: linear-gradient(135deg, var(--teal-neon), var(--cyan-electric));
+        color: var(--bg-dark);
+        font-weight: 900;
+        font-size: 14px;
+        border: 0;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        box-shadow: 0 0 24px rgba(0, 242, 254, 0.4);
+      }
+
+      .step-hero {
+        background: var(--surface-card);
+        border: 1px solid var(--border-glow);
+        border-radius: 22px;
+        padding: 18px;
+        margin-bottom: 14px;
+      }
+
+      .step-big { font-size: 36px; font-weight: 900; color: #ffffff; }
+
+      .track-bg {
+        height: 10px;
+        background: rgba(255,255,255,0.08);
+        border-radius: 5px;
+        margin: 12px 0;
+        overflow: hidden;
+      }
+
+      .track-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--teal-neon), var(--emerald-glow));
+        border-radius: 5px;
+        transition: width 0.4s ease;
+      }
+
+      .sim-pill {
+        background: rgba(0, 242, 254, 0.12);
+        border: 1px solid rgba(0, 242, 254, 0.3);
+        color: var(--teal-neon);
+        padding: 6px 12px;
+        border-radius: 10px;
+        font-weight: 800;
+        font-size: 11px;
+        cursor: pointer;
+      }
+
+      .net-card {
+        background: linear-gradient(135deg, #0e1628 0%, #151d32 100%);
+        border: 1px solid var(--border-glow);
+        color: var(--text-primary);
+        border-radius: 22px;
+        padding: 18px;
+        margin-bottom: 14px;
+      }
+
+      .feed-post {
+        background: var(--surface-card);
+        border: 1px solid var(--border-glow);
+        border-radius: 20px;
+        overflow: hidden;
+        margin-bottom: 14px;
+      }
+
+      .reactions-bar {
+        display: flex;
+        gap: 8px;
+        padding-top: 10px;
+        margin-top: 10px;
+        border-top: 1px solid var(--border-subtle);
+      }
+
+      .reaction-btn {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        background: rgba(255,255,255,0.05);
+        border: 1px solid var(--border-subtle);
+        color: var(--text-primary);
+        padding: 6px 10px;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+
+      .tabbar {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        height: 72px;
+        border-radius: 22px;
+        background: var(--surface-glass);
+        backdrop-filter: blur(20px);
+        border: 1px solid var(--border-glow);
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+        padding: 0 4px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      }
+
+      .tab-btn {
+        width: 58px;
+        height: 56px;
+        border: 0;
+        border-radius: 14px;
+        background: transparent;
+        color: var(--text-secondary);
+        font-size: 10px;
+        font-weight: 800;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        cursor: pointer;
+      }
+
+      .tab-btn svg { width: 20px; height: 20px; fill: currentColor; }
+
+      .tab-btn.active {
+        background: rgba(0, 242, 254, 0.15);
+        color: var(--teal-neon);
+      }
+
+      .tab-btn.snap-main {
+        width: 58px;
+        height: 58px;
+        border-radius: 29px;
+        border: 2px solid var(--bg-dark);
+        background: linear-gradient(135deg, var(--teal-neon), var(--cyan-electric));
+        color: var(--bg-dark);
+        transform: translateY(-8px);
+        box-shadow: 0 0 24px rgba(0, 242, 254, 0.6);
+      }
+
+      .tab-btn.snap-main svg { width: 24px; height: 24px; fill: var(--bg-dark); }
+
+      @media (max-width: 920px) {
+        .workspace { grid-template-columns: 1fr; padding: 16px; }
+        .phone { height: 780px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="workspace">
+      <aside class="sidebar">
+        <div class="brand-lockup">
+          <div class="brand-mark">Y</div>
+          <div>
+            <div class="eyebrow">Executive Mobile Prototype v2.0</div>
+            <strong>Yumlly Health & Movement Ecosystem</strong>
+          </div>
+        </div>
+        <h1>Formal design system. Minimalist precision.</h1>
+        <p>
+          Experience Yumlly's executive dark teal interface: Vector iconography, AI nutrition scanner, physical activity telemetry, net energy balance, and team movement leaderboards.
+        </p>
+        
+        <div class="nav-grid">
+          <button class="nav-button active" data-target="welcome">Welcome</button>
+          <button class="nav-button" data-target="fitness">Fitness</button>
+          <button class="nav-button" data-target="today">Today</button>
+          <button class="nav-button" data-target="snap">Snap (Center)</button>
+          <button class="nav-button" data-target="feed">Feed</button>
+          <button class="nav-button" data-target="friends">Squad</button>
+        </div>
+      </aside>
+
+      <section class="phone-wrap">
+        <div class="phone">
+          <div class="phone-screen">
+
+            <!-- 1. WELCOME SCREEN -->
+            <section class="screen welcome active" data-screen="welcome">
+              <div class="app-header">
+                <div class="app-logo">Yumlly</div>
+                <span class="score-pill">Telemetry Active</span>
+              </div>
+              <div class="card" style="min-height: 680px; display: flex; flex-direction: column; justify-content: space-between">
+                <div>
+                  <div style="height: 320px; border-radius: 20px; overflow: hidden; border: 1px solid var(--border-glow); position: relative">
+                    <img src="https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=900" style="width: 100%; height: 100%; object-fit: cover" alt="Fresh food bowl" />
+                  </div>
+                  <h2 style="font-size: 24px; font-weight: 900; margin: 16px 0 8px; line-height: 1.1">
+                    AI Food Analysis & Sensor Telemetry
+                  </h2>
+                  <p style="font-size: 13px; color: var(--text-secondary); margin: 0">
+                    A formal ecosystem for AI macronutrient analysis, physical step tracking, net calorie balance, and squad performance.
+                  </p>
+                </div>
+                <button class="cta-btn" data-target="fitness">Enter Application Ecosystem ➔</button>
+              </div>
+            </section>
+
+            <!-- 2. FITNESS HUB SCREEN -->
+            <section class="screen" data-screen="fitness">
+              <div class="app-header">
+                <div>
+                  <div class="app-logo">Yumlly</div>
+                  <div style="font-size: 11px; color: var(--text-secondary); font-weight: 700">Fitness & Movement</div>
+                </div>
+                <span class="score-pill">Goal 10k</span>
+              </div>
+
+              <div class="step-hero">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start">
+                  <div>
+                    <div style="font-size: 11px; font-weight: 800; color: var(--text-secondary)">Daily Footwork Telemetry</div>
+                    <div style="display: flex; align-items: baseline; gap: 6px; margin-top: 2px">
+                      <span class="step-big" id="step-count-text">8,450</span>
+                      <span style="font-size: 13px; color: var(--text-secondary); font-weight: 700">/ 10,000 steps</span>
+                    </div>
+                  </div>
+                  <span class="score-pill" id="step-pct-text">84% Target</span>
+                </div>
+
+                <div class="track-bg">
+                  <div class="track-fill" id="step-bar-fill" style="width: 84%"></div>
+                </div>
+
+                <div style="display: flex; justify-content: space-around; text-align: center; padding-top: 4px">
+                  <div><strong id="dist-text" style="font-size: 15px; color: var(--teal-neon)">6.3 km</strong><div style="font-size: 11px; color: var(--text-secondary)">Distance</div></div>
+                  <div><strong id="step-burn-text" style="font-size: 15px; color: var(--coral-neon)">338 kcal</strong><div style="font-size: 11px; color: var(--text-secondary)">Active Burn</div></div>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-subtle)">
+                  <span style="font-size: 11px; font-weight: 800; color: var(--text-secondary)">Step Simulator:</span>
+                  <button class="sim-pill" onclick="simulateSteps(500)">+500 steps</button>
+                  <button class="sim-pill" onclick="simulateSteps(1000)">+1,000 steps</button>
+                </div>
+              </div>
+            </section>
+
+            <!-- 3. TODAY DASHBOARD (NET ENERGY & HYDRATION) -->
+            <section class="screen" data-screen="today">
+              <div class="app-header">
+                <div>
+                  <div class="app-logo">Yumlly</div>
+                  <div style="font-size: 11px; color: var(--text-secondary); font-weight: 700">Net Energy & Hydration</div>
+                </div>
+                <span class="score-pill">Score 92</span>
+              </div>
+
+              <div class="net-card">
+                <div style="display: flex; justify-content: space-between; align-items: center">
+                  <div style="color: var(--teal-neon); font-weight: 900; font-size: 13px">Net Energy Balance</div>
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between; margin: 14px 0">
+                  <div style="text-align: center"><div style="font-size: 10px; color: var(--text-secondary)">Consumed</div><strong style="font-size: 20px; color: #fff">1,080</strong></div>
+                  <span style="color: var(--text-secondary); font-weight: 900">-</span>
+                  <div style="text-align: center"><div style="font-size: 10px; color: var(--text-secondary)">Active Burn</div><strong style="font-size: 20px; color: var(--coral-neon)" id="today-burn-val">548</strong></div>
+                  <span style="color: var(--text-secondary); font-weight: 900">=</span>
+                  <div style="background: linear-gradient(135deg, var(--teal-neon), var(--cyan-electric)); color: var(--bg-dark); padding: 8px 14px; border-radius: 14px; text-align: center">
+                    <div style="font-size: 9px; font-weight: 800">Net Cal</div>
+                    <strong style="font-size: 20px" id="today-net-val">532</strong>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Hydration Card -->
+              <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px">
+                  <div>
+                    <strong style="font-size: 14px; color: #fff">Smart Hydration Tracker</strong>
+                    <div style="font-size: 11px; color: var(--text-secondary)" id="water-sub-text">1,750 / 2,500 mL</div>
+                  </div>
+                  <span class="score-pill" id="water-pct-pill">70% Target</span>
+                </div>
+
+                <div class="track-bg">
+                  <div class="track-fill" id="water-bar-fill" style="width: 70%; background: linear-gradient(90deg, #00f2fe, #4facfe)"></div>
+                </div>
+
+                <div style="display: flex; gap: 8px; margin-top: 10px">
+                  <button class="sim-pill" style="flex: 1" onclick="addWater(250)">+250 mL</button>
+                  <button class="sim-pill" style="flex: 1" onclick="addWater(500)">+500 mL</button>
+                  <button class="sim-pill" style="flex: 1" onclick="addWater(750)">+750 mL</button>
+                </div>
+              </div>
+            </section>
+
+            <!-- 4. CAMERA SNAP SCREEN -->
+            <section class="screen" data-screen="snap">
+              <div class="mode-switcher">
+                <button class="mode-btn active" id="btn-mode-food" onclick="setSnapMode('food')">Food Analysis (AI)</button>
+                <button class="mode-btn" id="btn-mode-fitness" onclick="setSnapMode('fitness')">Fitness Activity (Feed)</button>
+              </div>
+
+              <div style="height: 280px; border-radius: 22px; background: var(--surface-card); border: 1px solid var(--border-glow); position: relative; overflow: hidden; display: grid; place-items: center; text-align: center; padding: 24px">
+                <div>
+                  <h3 style="margin: 0; font-size: 18px; font-weight: 900; color: #ffffff" id="snap-lens-title">Food Camera Analysis</h3>
+                  <p style="color: var(--text-secondary); font-size: 12px; margin-top: 4px" id="snap-lens-desc">Add a photo to unlock AI macro and vitamin estimates.</p>
+                </div>
+              </div>
+
+              <div class="card" style="margin-top: 12px">
+                <label style="font-size: 12px; font-weight: 800; color: var(--teal-neon); margin-bottom: 6px; display: block" id="snap-input-label">Meal Note (optional)</label>
+                <input id="snap-input" style="height: 44px; border-radius: 12px; border: 1px solid var(--border-glow); background: var(--bg-dark); color: var(--text-primary); padding: 0 12px; margin-bottom: 10px; width: 100%" value="Grilled chicken salad with olive oil..." />
+                
+                <button class="cta-btn" id="snap-submit-btn" onclick="handleSnapAction()">Analyze Meal Photo</button>
+              </div>
+            </section>
+
+            <!-- 5. FRIEND FEED -->
+            <section class="screen" data-screen="feed">
+              <div id="feed-container">
+                <div class="feed-post">
+                  <div style="display: flex; align-items: center; gap: 10px; padding: 12px">
+                    <div class="avatar">KS</div>
+                    <div style="flex: 1">
+                      <strong style="font-size: 14px; display: block; color: #ffffff">Kiara Shah</strong>
+                      <span style="font-size: 11px; color: var(--text-secondary)">12 min ago</span>
+                    </div>
+                    <span class="score-pill">5 Day Streak</span>
+                  </div>
+                  <img src="https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=900" style="width: 100%; height: 200px; object-fit: cover" alt="Meal post" />
+                  <div style="padding: 12px">
+                    <strong style="font-size: 14px; color: #ffffff">Hit 54g protein lunch</strong>
+                    <div class="reactions-bar">
+                      <button class="reaction-btn" onclick="addReaction(this)"><span>Fire</span> <span class="cnt">12</span></button>
+                      <button class="reaction-btn" onclick="addReaction(this)"><span>Strength</span> <span class="cnt">8</span></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 6. SQUAD LEADERBOARD -->
+            <section class="screen" data-screen="friends">
+              <div class="card">
+                <strong style="font-size: 14px; color: #fff; display: block; margin-bottom: 10px; text-transform: uppercase">Squad Leaderboard</strong>
+                <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(0,242,254,0.08); border: 1px solid var(--teal-neon); padding: 12px; border-radius: 14px">
+                  <div style="display: flex; align-items: center; gap: 10px">
+                    <span style="font-weight: 900; color: var(--teal-neon)">01</span>
+                    <div><strong style="color: #fff">You</strong><div style="font-size: 11px; color: var(--text-secondary)">@you</div></div>
+                  </div>
+                  <strong style="color: var(--teal-neon); font-size: 15px" id="lb-user-val">8,450 steps</strong>
+                </div>
+              </div>
+            </section>
+
+            <!-- BOTTOM NAVIGATION (VECTOR MARKS) -->
+            <nav class="tabbar">
+              <button data-target="fitness" class="tab-btn">
+                <svg viewBox="0 0 24 24"><path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v7h2v-8.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7z"/></svg>
+                <span>Fitness</span>
+              </button>
+
+              <button data-target="today" class="tab-btn">
+                <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14h-2v-4h2v4zm0-6h-2V7h2v4zm4 6h-2V9h2v8zm-8 0H6v-2h2v2z"/></svg>
+                <span>Today</span>
+              </button>
+
+              <button data-target="snap" class="tab-btn snap-main">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg>
+              </button>
+
+              <button data-target="feed" class="tab-btn">
+                <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+                <span>Feed</span>
+              </button>
+
+              <button data-target="friends" class="tab-btn">
+                <svg viewBox="0 0 24 24"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94A5.01 5.01 0 0 0 11 15.9V18H8v2h8v-2h-3v-2.1c1.73-.37 3.09-1.76 3.61-3.46C19.08 12.13 21 10.05 21 7.5V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>
+                <span>Squad</span>
+              </button>
+            </nav>
+
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      let currentSteps = 8450;
+      let currentWater = 1750;
+      let activeSnapMode = "food";
+
+      const buttons = document.querySelectorAll("[data-target]");
+      const screens = document.querySelectorAll("[data-screen]");
+
+      function switchScreen(name) {
+        screens.forEach((s) => s.classList.toggle("active", s.dataset.screen === name));
+        document.querySelectorAll(".nav-button, .tabbar button").forEach((b) => {
+          b.classList.toggle("active", b.dataset.target === name);
+        });
+      }
+
+      buttons.forEach((btn) => btn.addEventListener("click", () => switchScreen(btn.dataset.target)));
+
+      function addWater(inc) {
+        currentWater = Math.max(0, currentWater + inc);
+        const pct = Math.min(Math.round((currentWater / 2500) * 100), 100);
+        document.getElementById("water-sub-text").innerText = currentWater.toLocaleString() + " / 2,500 mL";
+        document.getElementById("water-pct-pill").innerText = pct + "% Target";
+        document.getElementById("water-bar-fill").style.width = pct + "%";
+      }
+
+      function simulateSteps(inc) {
+        currentSteps += inc;
+        const pct = Math.min(Math.round((currentSteps / 10000) * 100), 100);
+        const dist = (currentSteps * 0.00075).toFixed(1);
+        const stepBurn = Math.round(currentSteps * 0.04);
+        const totalBurn = stepBurn + 210;
+        const netCal = 1080 - totalBurn;
+
+        document.getElementById("step-count-text").innerText = currentSteps.toLocaleString();
+        document.getElementById("step-pct-text").innerText = pct + "% Target";
+        document.getElementById("step-bar-fill").style.width = pct + "%";
+        document.getElementById("dist-text").innerText = dist + " km";
+        document.getElementById("step-burn-text").innerText = stepBurn + " kcal";
+
+        document.getElementById("today-burn-val").innerText = totalBurn;
+        document.getElementById("today-net-val").innerText = netCal;
+        document.getElementById("lb-user-val").innerText = currentSteps.toLocaleString() + " steps";
+      }
+
+      function setSnapMode(mode) {
+        activeSnapMode = mode;
+        document.getElementById("btn-mode-food").classList.toggle("active", mode === "food");
+        document.getElementById("btn-mode-fitness").classList.toggle("active", mode === "fitness");
+
+        if (mode === "food") {
+          document.getElementById("snap-lens-title").innerText = "Food Camera Analysis";
+          document.getElementById("snap-lens-desc").innerText = "Add a photo to unlock AI macro and vitamin estimates.";
+          document.getElementById("snap-input-label").innerText = "Meal Note (optional)";
+          document.getElementById("snap-input").value = "Grilled chicken salad with olive oil...";
+          document.getElementById("snap-submit-btn").innerText = "Analyze Meal Photo";
+        } else {
+          document.getElementById("snap-lens-title").innerText = "Fitness Activity Snap";
+          document.getElementById("snap-lens-desc").innerText = "Snap your workout or steps milestone to share to the Feed.";
+          document.getElementById("snap-input-label").innerText = "Workout & Gym Caption";
+          document.getElementById("snap-input").value = "Hit 10k steps + heavy leg press today";
+          document.getElementById("snap-submit-btn").innerText = "Share Fitness Activity to Feed";
+        }
+      }
+
+      function handleSnapAction() {
+        if (activeSnapMode === "food") {
+          switchScreen("review");
+        } else {
+          const caption = document.getElementById("snap-input").value || "Hit today's workout session & steps";
+          const feedContainer = document.getElementById("feed-container");
+
+          const newPost = document.createElement("div");
+          newPost.className = "feed-post";
+          newPost.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 10px; padding: 12px">
+              <div class="avatar">YU</div>
+              <div style="flex: 1">
+                <strong style="font-size: 14px; display: block; color: #ffffff">You</strong>
+                <span style="font-size: 11px; color: var(--text-secondary)">Just now • Fitness Activity</span>
+              </div>
+              <span class="score-pill">Fitness Snap</span>
+            </div>
+            <img src="https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=900" class="feed-img" alt="Fitness snap" />
+            <div style="padding: 12px">
+              <strong style="font-size: 14px; color: #ffffff">${caption}</strong>
+              <div class="reactions-bar">
+                <button class="reaction-btn" onclick="addReaction(this)"><span>Fire</span> <span class="cnt">1</span></button>
+                <button class="reaction-btn" onclick="addReaction(this)"><span>Strength</span> <span class="cnt">1</span></button>
+              </div>
+            </div>
+          `;
+          feedContainer.insertBefore(newPost, feedContainer.firstChild);
+          alert("Posted to Feed! Your fitness activity is live.");
+          switchScreen("feed");
+        }
+      }
+
+      function addReaction(btn) {
+        const span = btn.querySelector(".cnt");
+        if (span) {
+          span.innerText = (parseInt(span.innerText, 10) || 0) + 1;
+          btn.style.background = "rgba(0, 242, 254, 0.22)";
+        }
+      }
+    </script>
+  </body>
+</html>
