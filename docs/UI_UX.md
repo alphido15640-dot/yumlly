@@ -1,28 +1,24 @@
-# Yumlly UI/UX Direction
+# Yumlly design direction
 
-## Brand Feel
+Yumlly is a calm, formal health product. It should feel closer to a well-made banking or editorial app than to a game.
 
-Yumlly should feel playful, social, and quick like Snapchat, but calmer and more premium when users review health-adjacent nutrition data.
+## Principles
+- **Monochrome.** White surfaces, near-black (`#0B0B0C`) type and primary actions, greys for secondary text and data. The only colour is a muted red (`#B42318`) for "over target" and errors.
+- **No emojis or 3D illustrations.** Line icons (Ionicons outline set) carry meaning; filled variants mark a selected state.
+- **Typography first.** System font. Headings 600–700 weight with tight tracking; body 400; numbers use tabular figures so values don't jitter.
+- **Structure with space and hairlines**, not shadows: hairline borders, generous padding, small uppercase section labels.
+- **Quiet motion.** Screens fade in and rise 10–24 px over 220 ms (ease-out cubic); progress rings and bars animate to their value; buttons dim and scale to 98.5% when pressed. Nothing bounces or loops, except the analysis scan line while waiting.
 
-- Primary color: Snapchat yellow `#FFFC00`
-- Secondary color: teal `#00A7A5`
-- Supporting colors: black, white, coral, mint, and fresh green
-- Shape language: compact cards and controls with 8px radii; circular camera capture and avatar elements only where expected
-- Tone: short, confident, social, and non-clinical
+## Tokens
+See `apps/mobile/src/theme.ts`: `colors`, `series` (greys for protein/carbs/fat), `radius`, `font`, `motion`, `MEAL_META` (meal icons), `REACTIONS` (reaction icons).
 
-## First UI Pass
+## Components
+`apps/mobile/src/components/ui.tsx`: Button (primary, secondary, ghost, danger, inverse), Card, Chip, Field, Segmented, Ring, ProgressBar, Row, Divider, Empty, StreakBadge, FadeIn.
 
-- Onboarding screen with Yumlly branding, food image, daily score, and protein preview.
-- Camera-first Snap screen with camera/gallery actions, meal note input, and AI analysis entry point.
-- Meal Review screen with image, confidence, detected items, macro cards, micronutrient chips, edit action, share action, and save action.
-- Today dashboard with daily score, macro totals, progress bars, vitamin variety, and meal cards.
-- Friend Feed with story-style friend rail, shared food snaps, reactions, streak labels, and macro chips.
-- Friends screen with search placeholder, friend requests, friend list, scores, and usernames.
-- Goals screen with weekly momentum, active macro goals, and streak modes.
+## Copy
+Short, factual, second person. No exclamation marks, slang or hype ("Logged 506 kcal to lunch", not "Nailed it!").
 
-## UX Defaults
-
-- Food and nutrition logs are private until shared.
-- AI analysis is always framed as an estimate.
-- Users should be able to correct detected food and portion size before final tracking.
-- Streaks reward consistency and balanced intake, not extreme restriction.
+## UX defaults
+- Meals are private until shared.
+- AI analysis is always presented as an estimate, and portions can be corrected before saving.
+- Streaks reward consistency and balanced intake, never restriction.

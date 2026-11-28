@@ -2,7 +2,7 @@
   "expo": {
     "name": "Yumlly",
     "slug": "yumlly",
-    "version": "1.0.0",
+    "version": "0.3.1",
     "orientation": "portrait",
     "scheme": "yumlly",
     "userInterfaceStyle": "light",
@@ -13,7 +13,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FFFC00"
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "supportsTablet": false,
@@ -21,15 +21,15 @@
     },
     "android": {
       "package": "com.yumlly.app",
+      "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FFFC00"
+        "backgroundColor": "#0B0B0C"
       },
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.VIBRATE"
       ]
     },
@@ -39,10 +39,46 @@
     },
     "plugins": [
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Yumlly uses the camera to analyse meals, scan barcodes and share progress with friends.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
-          "photosPermission": "Yumlly uses your photos for AI food snaps & workout posts.",
-          "cameraPermission": "Yumlly uses your camera to capture food snaps and gym flexes."
+          "photosPermission": "Yumlly uses your photos to analyse meals and share progress.",
+          "cameraPermission": "Yumlly uses the camera to analyse meals and share progress."
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "Yumlly reads your step count to track daily activity."
+        }
+      ],
+      "expo-asset",
+      [
+        "expo-font",
+        {
+          "fonts": ["./assets/fonts/Ionicons.ttf"]
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#0B0B0C",
+          "defaultChannel": "default"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
         }
       ]
     ],

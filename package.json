@@ -1,28 +1,16 @@
 {
   "name": "yumlly",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "workspaces": [
-    "apps/mobile",
-    "functions"
-  ],
+  "description": "Yumlly: snap your food, get AI nutrition insights, keep streaks with friends.",
   "scripts": {
-    "mobile": "npm --workspace apps/mobile run start",
-    "mobile:android": "npm --workspace apps/mobile run android",
-    "mobile:ios": "npm --workspace apps/mobile run ios",
-    "mobile:web": "npm --workspace apps/mobile run web",
-    "functions:build": "npm --workspace functions run build",
-    "functions:serve": "npm --workspace functions run serve",
-    "typecheck": "npm --workspace apps/mobile run typecheck && npm --workspace functions run build",
-    "smoke-test": "node node_modules/typescript/lib/tsc.js scripts/firebase-smoke-test.ts --target es2022 --moduleResolution node --module commonjs --skipLibCheck && node scripts/firebase-smoke-test.js"
-  },
-  "devDependencies": {
-    "@expo/cli": "^0.24.24",
-    "metro": "^0.82.5",
-    "metro-config": "^0.82.5",
-    "typescript": "^5.8.3"
-  },
-  "dependencies": {
-    "firebase": "^12.16.0"
+    "setup": "npm --prefix server install && npm --prefix apps/mobile install",
+    "api": "npm --prefix server run dev",
+    "seed": "npm --prefix server run seed -- --reset",
+    "test": "npm --prefix server test",
+    "mobile": "npm --prefix apps/mobile start",
+    "web": "npm --prefix apps/mobile run web",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix apps/mobile run typecheck",
+    "icons": "node scripts/make-icons.mjs"
   }
 }

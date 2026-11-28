@@ -1,0 +1,248 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import type { AddressInfo } from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import { createApp } from "../src/app.js";
+import { parseOffProduct, type ProductFetcher } from "../src/barcode.js";
+import { Db } from "../src/db.js";
+import { createNotifier, ExpoPushSender, localPartsIn, MemoryPushSender, runStreakReminders } from "../src/push.js";
+
+process.env.AI_PROVIDER = "demo";
+
+const TODAY = "2026-11-27";
+const uploadsDir = fs.mkdtempSync(path.join(process.env.TEMP || os.tmpdir(), "yumlly-feat-"));
+const db = new Db(":memory:");
+const sender = new MemoryPushSender();
+const notifier = createNotifier(db, sender);
+
+// Open Food Facts fixture (values as OFF returns them)
+const NUTELLA = {
+  code: "3017620422003",
+  product_name: "Nutella",
+  brands: "Ferrero,Nutella",
+  image_front_small_url: "https://images.openfoodfacts.org/images/products/301/762/042/2003/front_en.200.jpg",
+  quantity: "400 g",
+  serving_size: "15 g",
+  serving_quantity: "15",
+  nutriscore_grade: "e",
+  nova_group: 4,
+  nutriments: {
+    "energy-kcal_100g": 539,
+    proteins_100g: 6.3,
+    carbohydrates_100g: 57.5,
+    fat_100g: 30.9,
+    sugars_100g: 56.3,
+    salt_100g: 0.107,
+    fiber_100g: 0
+  }
+};
+let fetches = 0;
+const fetcher: ProductFetcher = async (code) => {
+  fetches += 1;
+  return code === NUTELLA.code ? NUTELLA : null;
+};
+
+const app = createApp({ db, jwtSecret: "test-secret", notifier, productFetcher: fetcher });
+let base = "";
+let server: ReturnType<typeof app.listen>;
+
+type Json = Record<string, any>;
+async function call(method: string, url: string, opts: { token?: string; body?: unknown; headers?: Record<string, string> } = {}) {
+  const res = await fetch(base + url, {
+    method,
+    headers: {
+      "content-type": "application/json",
+      "x-local-datetime": `${TODAY}T12:30`,
+      ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}),
+      ...opts.headers
+    },
+    body: opts.body === undefined ? undefined : JSON.stringify(opts.body)
+  });
+  const text = await res.text();
+  return { status: res.status, body: (text ? JSON.parse(text) : {}) as Json };
+}
+
+async function signup(username: string) {
+  const r = await call("POST", "/auth/signup", { body: { email: `${username}@test.dev`, password: "password123", username, displayName: username.toUpperCase() } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  return { token: r.body.token as string, id: r.body.user.id as string };
+}
+
+before(async () => {
+  server = app.listen(0);
+  await new Promise((r) => server.once("listening", r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+after(async () => {
+  server.close();
+  await db.close();
+  fs.rmSync(uploadsDir, { recursive: true, force: true });
+});
+
+describe("barcode lookup", () => {
+  let token: string;
+  before(async () => {
+    token = (await signup("scanner")).token;
+  });
+
+  it("parses Open Food Facts nutrition, including salt to sodium and serving maths", () => {
+    const p = parseOffProduct(NUTELLA.code, NUTELLA)!;
+    assert.equal(p.name, "Nutella");
+    assert.equal(p.brand, "Ferrero");
+    assert.equal(p.per100g.calories, 539);
+    assert.equal(p.per100g.sodiumMg, 43); // 0.107 g salt / 2.5
+    assert.equal(p.servingGrams, 15);
+    assert.equal(p.perServing!.calories, 81);
+    assert.equal(p.nutriScore, "e");
+    assert.equal(p.novaGroup, 4);
+    // kJ-only products still get calories
+    const kj = parseOffProduct("12345678", { product_name: "Oat drink", nutriments: { "energy-kj_100g": 192 } })!;
+    assert.equal(kj.per100g.calories, 46);
+    assert.equal(parseOffProduct("12345678", { product_name: "No facts", nutriments: {} }), null);
+  });
+
+  it("looks up, explains and caches a product", async () => {
+    const r = await call("GET", `/foods/barcode/${NUTELLA.code}`, { token });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.product.name, "Nutella");
+    assert.ok(r.body.insights.some((t: string) => t.includes("Ultra-processed")));
+    assert.ok(r.body.healthScore >= 1 && r.body.healthScore <= 10);
+
+    await call("GET", `/foods/barcode/${NUTELLA.code}`, { token });
+    assert.equal(fetches, 1, "second lookup should come from the cache");
+  });
+
+  it("handles unknown and malformed barcodes", async () => {
+    assert.equal((await call("GET", "/foods/barcode/0000000000000", { token })).status, 404);
+    assert.equal((await call("GET", "/foods/barcode/12ab", { token })).status, 400);
+    assert.equal((await call("GET", `/foods/barcode/${NUTELLA.code}`)).status, 401);
+  });
+
+  it("logs a scanned product to the diary", async () => {
+    const meal = await call("POST", "/meals", {
+      token,
+      body: {
+        mealType: "snack",
+        title: "Nutella",
+        items: [{ name: "Nutella", portion: "15 g", grams: 15, calories: 81, protein: 0.9, carbs: 8.6, fat: 4.6, fiber: 0 }],
+        totals: { calories: 81, protein: 0.9, carbs: 8.6, fat: 4.6, fiber: 0, sugar: 8.4, sodiumMg: 6 },
+        source: "barcode"
+      }
+    });
+    assert.equal(meal.status, 201, JSON.stringify(meal.body));
+    assert.equal(meal.body.meal.source, "barcode");
+  });
+});
+
+describe("push notifications", () => {
+  let ana: { token: string; id: string };
+  let ben: { token: string; id: string };
+  const ANA_DEVICE = "ExponentPushToken[ana-device-0001]";
+  const BEN_DEVICE = "ExponentPushToken[ben-device-0001]";
+
+  before(async () => {
+    ana = await signup("ana");
+    ben = await signup("ben");
+    await call("POST", "/friends/requests", { token: ana.token, body: { username: "ben" } });
+    const reqs = await call("GET", "/friends/requests", { token: ben.token });
+    await call("POST", `/friends/requests/${reqs.body.incoming[0].id}/accept`, { token: ben.token });
+    await notifier.idle();
+    sender.sent.length = 0;
+  });
+
+  it("registers device tokens and the user's time zone", async () => {
+    assert.equal((await call("POST", "/me/push-tokens", { token: ana.token, body: { token: "not-a-token", platform: "ios" } })).status, 400);
+    const ok = await call("POST", "/me/push-tokens", { token: ana.token, body: { token: ANA_DEVICE, platform: "ios", timezone: "Asia/Kolkata" } });
+    assert.equal(ok.status, 201);
+    await call("POST", "/me/push-tokens", { token: ben.token, body: { token: BEN_DEVICE, platform: "android" } });
+
+    const me = await call("GET", "/me", { token: ben.token, headers: { "x-timezone": "Europe/Berlin" } });
+    assert.equal(me.body.user.timezone, "Europe/Berlin");
+    const bad = await call("GET", "/me", { token: ben.token, headers: { "x-timezone": "Mars/Olympus" } });
+    assert.equal(bad.body.user.timezone, "Europe/Berlin");
+    assert.deepEqual(me.body.user.notifications, { social: true, nudges: true, streaks: true });
+  });
+
+  it("pushes reactions and comments to the author's devices with deep-link data", async () => {
+    const snap = await call("POST", "/snaps", { token: ana.token, body: { kind: "moment", caption: "hi", toFeed: true } });
+    await call("PUT", `/snaps/${snap.body.snap.id}/reaction`, { token: ben.token, body: { emoji: "🔥" } });
+    await notifier.idle();
+    assert.equal(sender.sent.length, 1);
+    const msg = sender.sent[0];
+    assert.equal(msg.to, ANA_DEVICE);
+    assert.match(msg.body, /BEN reacted to your post/);
+    assert.equal(msg.data?.type, "reaction");
+    assert.equal(msg.data?.snapId, snap.body.snap.id);
+    assert.equal(msg.data?.username, "ben");
+    assert.equal(msg.badge, 2, "unread count: friend accepted + this reaction");
+  });
+
+  it("respects notification preferences", async () => {
+    sender.sent.length = 0;
+    const off = await call("PATCH", "/me", { token: ana.token, body: { notifications: { social: false } } });
+    assert.equal(off.body.user.notifications.social, false);
+    const snap = await call("POST", "/snaps", { token: ana.token, body: { kind: "moment", caption: "again", toFeed: true } });
+    await call("POST", `/snaps/${snap.body.snap.id}/comments`, { token: ben.token, body: { text: "nice" } });
+    await notifier.idle();
+    assert.equal(sender.sent.length, 0, "social pushes are off");
+
+    await call("POST", `/friends/${ana.id}/nudge`, { token: ben.token });
+    await notifier.idle();
+    assert.equal(sender.sent.length, 1, "nudges are a separate category");
+    assert.equal(sender.sent[0].title, "Streak reminder");
+    await call("PATCH", "/me", { token: ana.token, body: { notifications: { social: true } } });
+  });
+
+  it("drops tokens Expo reports as unregistered", async () => {
+    sender.sent.length = 0;
+    sender.failTokens.add(BEN_DEVICE);
+    const snap = await call("POST", "/snaps", { token: ben.token, body: { kind: "moment", caption: "x", toFeed: true } });
+    await call("PUT", `/snaps/${snap.body.snap.id}/reaction`, { token: ana.token, body: { emoji: "💪" } });
+    await notifier.idle();
+    assert.equal(sender.sent.length, 1);
+    assert.equal(await db.one("SELECT 1 FROM push_tokens WHERE token = ?", BEN_DEVICE), undefined);
+    sender.failTokens.clear();
+  });
+
+  it("sends one evening reminder when a streak is about to break", async () => {
+    // Ana (Asia/Kolkata) logged yesterday but not today; Ben snapped "today" in the earlier tests.
+    await db.run("DELETE FROM snaps WHERE user_id = ?", ana.id);
+    await db.run("DELETE FROM meals WHERE user_id = ?", ana.id);
+    await db.run(
+      "INSERT INTO meals (id, user_id, day, meal_type, title, calories, protein, carbs, fat, source, created_at) VALUES ('m1', ?, '2026-11-26', 'lunch', 'Dal', 300, 10, 40, 8, 'manual', ?)",
+      ana.id, new Date().toISOString()
+    );
+    sender.sent.length = 0;
+
+    const morning = new Date("2026-11-27T04:30:00Z"); // 10:00 in Kolkata
+    assert.equal(localPartsIn("Asia/Kolkata", morning).hour, 10);
+    assert.equal(await runStreakReminders(db, notifier, { now: morning }), 0);
+
+    const evening = new Date("2026-11-27T15:00:00Z"); // 20:30 in Kolkata
+    assert.equal(await runStreakReminders(db, notifier, { now: evening }), 1);
+    await notifier.idle();
+    assert.equal(sender.sent.length, 1);
+    assert.equal(sender.sent[0].to, ANA_DEVICE);
+    assert.match(sender.sent[0].body, /1-day streak ends at midnight/);
+    assert.equal(sender.sent[0].data?.type, "streak");
+
+    assert.equal(await runStreakReminders(db, notifier, { now: new Date("2026-11-27T16:00:00Z") }), 0, "only once per day");
+  });
+
+  it("talks to the Expo push API in batches of 100", async () => {
+    const bodies: unknown[][] = [];
+    const fakeFetch = (async (_url: string, init: RequestInit) => {
+      const batch = JSON.parse(String(init.body)) as unknown[];
+      bodies.push(batch);
+      return new Response(JSON.stringify({ data: batch.map(() => ({ status: "ok", id: "t" })) }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const expo = new ExpoPushSender({ fetchImpl: fakeFetch });
+    const msgs = Array.from({ length: 150 }, (_, i) => ({ to: `ExponentPushToken[x${i}xxxxxxxxxx]`, title: "t", body: "b" }));
+    const tickets = await expo.send(msgs);
+    assert.deepEqual(bodies.map((b) => b.length), [100, 50]);
+    assert.equal(tickets.length, 150);
+  });
+});
