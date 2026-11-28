@@ -22,10 +22,30 @@ type Driver = {
 const INT8 = 20;
 const NUMERIC = 1700;
 
+/**
+ * Parses a postgres:// string, percent-encoding the password when it was pasted with
+ * characters such as ? # & / that would otherwise break the address. Error messages never
+ * include the input, because it contains the database password.
+ */
+export function parseDatabaseUrl(connectionString: string): URL {
+  const match = /^(postgres(?:ql)?:\/\/)([^:@\/]+):(.*)@([^@]+)$/.exec(connectionString.trim());
+  let candidate = connectionString.trim();
+  if (match) {
+    const [, scheme, user, password, rest] = match;
+    const alreadySafe = /^(?:[A-Za-z0-9\-._~!$'()*+,;=]|%[0-9A-Fa-f]{2})*$/.test(password);
+    candidate = `${scheme}${user}:${alreadySafe ? password : encodeURIComponent(password)}@${rest}`;
+  }
+  try {
+    return new URL(candidate);
+  } catch {
+    throw new Error("DATABASE_URL isn't a valid Postgres connection string. Copy it again from Supabase (Connect > Session pooler).");
+  }
+}
+
 function postgresDriver(connectionString: string): Driver {
   pg.types.setTypeParser(INT8, Number);
   pg.types.setTypeParser(NUMERIC, Number);
-  const url = new URL(connectionString);
+  const url = parseDatabaseUrl(connectionString);
   const local = ["localhost", "127.0.0.1"].includes(url.hostname);
   // Supabase requires TLS. Its pooler certificate isn't in Node's trust store, so the
   // connection is encrypted but the chain is only verified when DATABASE_CA is provided.

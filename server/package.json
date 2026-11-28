@@ -13,7 +13,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "seed": "tsx src/seed.ts",
-    "test": "tsx --test test/api.test.ts test/features.test.ts test/gemini.test.ts"
+    "test": "tsx --test test/api.test.ts test/features.test.ts test/gemini.test.ts test/database-url.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
