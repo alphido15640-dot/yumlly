@@ -37,13 +37,19 @@ export function streakFromDays(days: Iterable<string>, today: string): StreakInf
 
 const LOOKBACK_DAYS = 400;
 
-/** Days on which the user logged anything: a meal, a workout, a weigh-in or a snap. */
+/** Title of the diary entry the phone's step counter keeps up to date. */
+export const PHONE_STEPS_TITLE = "Phone steps";
+
+/**
+ * Days on which the user logged anything: a meal, a workout, a weigh-in or a snap.
+ * Automatically synced steps don't count, or merely opening the app would keep a streak alive.
+ */
 export async function activeDays(db: Db, userId: string, today: string): Promise<string[]> {
   const since = addDays(today, -LOOKBACK_DAYS);
   return (await db
     .all<{ day: string }>(
       `SELECT day FROM meals WHERE user_id = ? AND day >= ?
-       UNION SELECT day FROM activities WHERE user_id = ? AND day >= ?
+       UNION SELECT day FROM activities WHERE user_id = ? AND day >= ? AND title <> '${PHONE_STEPS_TITLE}'
        UNION SELECT day FROM weights WHERE user_id = ? AND day >= ?
        UNION SELECT day FROM snaps WHERE user_id = ? AND day >= ?`,
       userId, since, userId, since, userId, since, userId, since

@@ -1,10 +1,10 @@
-import { Pedometer } from "expo-sensors";
-import React, { useEffect, useState } from "react";
-import { Platform, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Text, View } from "react-native";
 import { api } from "../api/client";
 import { Button, Chip, Field, Screen, SectionTitle, TopBar, type IconName } from "../components/ui";
 import { useNav } from "../state/nav";
 import { useSession } from "../state/session";
+import { useSteps } from "../state/steps";
 import { font } from "../theme";
 
 const KINDS: Array<{ kind: string; label: string; icon: IconName }> = [
@@ -25,26 +25,8 @@ export function ActivityScreen({ params }: { params: { day: string } }) {
   const [kind, setKind] = useState("walk");
   const [minutes, setMinutes] = useState("30");
   const [steps, setSteps] = useState("");
-  const [phoneSteps, setPhoneSteps] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-
-  // On phones, read today's step count from the motion sensor.
-  useEffect(() => {
-    if (Platform.OS === "web") return;
-    (async () => {
-      try {
-        if (!(await Pedometer.isAvailableAsync())) return;
-        const perm = await Pedometer.requestPermissionsAsync();
-        if (!perm.granted) return;
-        const start = new Date();
-        start.setHours(0, 0, 0, 0);
-        const res = await Pedometer.getStepCountAsync(start, new Date());
-        setPhoneSteps(res.steps);
-      } catch {
-        // pedometer not supported on this device
-      }
-    })();
-  }, []);
+  const stepCounter = useSteps();
 
   async function save(body: Parameters<typeof api.logActivity>[0], msg: string) {
     setBusy(true);
@@ -74,8 +56,19 @@ export function ActivityScreen({ params }: { params: { day: string } }) {
       <Text style={[font.small, { marginTop: 10 }]}>Calories burned are estimated from your weight and the activity's intensity.</Text>
 
       <SectionTitle title="Steps" />
-      {phoneSteps != null && (
-        <Button title={`Add ${phoneSteps.toLocaleString()} steps from this phone`} variant="secondary" onPress={() => save({ kind: "steps", steps: phoneSteps }, "Steps synced")} style={{ marginBottom: 14 }} />
+      {(stepCounter.status === "off" || stepCounter.status === "blocked") && (
+        <Button
+          title={stepCounter.status === "blocked" ? "Allow step counting in settings" : "Count steps with this phone"}
+          icon="footsteps-outline"
+          onPress={stepCounter.enable}
+          style={{ marginBottom: 14 }}
+        />
+      )}
+      {stepCounter.status === "on" && (
+        <Text style={[font.small, { marginBottom: 14 }]}>This phone counts your steps automatically. Add below only steps it missed.</Text>
+      )}
+      {stepCounter.status === "unsupported" && (
+        <Text style={[font.small, { marginBottom: 14 }]}>This device has no step counter, so add your steps here.</Text>
       )}
       <Field label="Steps walked" value={steps} onChangeText={(t) => setSteps(t.replace(/[^0-9]/g, ""))} keyboardType="number-pad" placeholder="e.g. 6500" />
       <Button title="Add steps" variant="secondary" disabled={!Number(steps)} loading={busy} onPress={() => save({ kind: "steps", steps: Number(steps) }, "Steps added")} />

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Yumlly",
     "slug": "yumlly",
-    "version": "0.4.1",
+    "version": "0.4.3",
     "orientation": "portrait",
     "scheme": "yumlly",
     "userInterfaceStyle": "light",
@@ -21,7 +21,7 @@
     },
     "android": {
       "package": "com.yumlly.app",
-      "versionCode": 6,
+      "versionCode": 8,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B0B0C"

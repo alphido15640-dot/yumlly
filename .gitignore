@@ -29,6 +29,9 @@ ui-debug.log
 # Native build outputs
 ios/
 android/
+# ...except the hand-written native code of local Expo modules
+!apps/mobile/modules/*/android/
+apps/mobile/modules/*/android/build/
 *.jks
 *.p8
 *.p12

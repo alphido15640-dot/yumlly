@@ -82,6 +82,28 @@ after(async () => {
   fs.rmSync(uploadsDir, { recursive: true, force: true });
 });
 
+describe("phone step sync", () => {
+  it("keeps one entry per day, never goes backwards and does not count toward the streak", async () => {
+    const { token } = await signup("walker");
+    const sync = (steps: number) => call("PUT", "/activities/phone-steps", { token, body: { day: TODAY, steps } });
+    assert.equal((await sync(1200)).body.steps, 1200);
+    assert.equal((await sync(3400)).body.steps, 3400);
+    assert.equal((await sync(50)).body.steps, 3400);
+
+    const diary = (await call("GET", `/diary/${TODAY}`, { token })).body;
+    assert.equal(diary.steps, 3400);
+    assert.equal(diary.activities.length, 1);
+    assert.equal(diary.streak.activeToday, false);
+
+    // Steps typed in by hand are kept alongside and do count.
+    await call("POST", "/activities", { token, body: { day: TODAY, kind: "steps", steps: 500 } });
+    const after = (await call("GET", `/diary/${TODAY}`, { token })).body;
+    assert.equal(after.steps, 3900);
+    assert.equal(after.streak.activeToday, true);
+    assert.equal((await call("PUT", "/activities/phone-steps", { body: { day: TODAY, steps: 10 } })).status, 401);
+  });
+});
+
 describe("barcode lookup", () => {
   let token: string;
   before(async () => {

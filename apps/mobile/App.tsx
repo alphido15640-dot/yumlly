@@ -25,6 +25,7 @@ import { TodayScreen } from "./src/screens/TodayScreen";
 import { WelcomeScreen } from "./src/screens/WelcomeScreen";
 import { NavProvider, useNav, type Route, type Tab } from "./src/state/nav";
 import { SessionProvider, useSession } from "./src/state/session";
+import { StepsProvider } from "./src/state/steps";
 import { colors, motion } from "./src/theme";
 
 export default function App() {
@@ -59,7 +60,11 @@ function Root() {
     );
   }
   if (status === "signedOut") return <AuthFlow />;
-  return <MainApp />;
+  return (
+    <StepsProvider>
+      <MainApp />
+    </StepsProvider>
+  );
 }
 
 function AuthFlow() {

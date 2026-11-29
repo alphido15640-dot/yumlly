@@ -14,7 +14,7 @@ import {
   toMeal,
   type MealRow
 } from "../services.js";
-import { personalStreak } from "../streaks.js";
+import { personalStreak, PHONE_STEPS_TITLE } from "../streaks.js";
 import { addDays, HttpError, isDay, localNow, newId, nowIso, parseBody } from "../util.js";
 import type { Ctx } from "./context.js";
 
@@ -63,6 +63,8 @@ const MealPatch = z.object({
 const MET: Record<string, number> = {
   walk: 3.5, run: 9.8, cycle: 7.5, hiit: 8, strength: 5, yoga: 3, swim: 7, sport: 7, dance: 5.5, other: 4
 };
+
+const stepCalories = (steps: number, weightKg: number) => Math.round(steps * 0.04 * (weightKg / 70));
 
 const ActivityInput = z.object({
   day: Day.optional(),
@@ -214,7 +216,7 @@ export function diaryRoutes({ db, auth, productFetcher }: Ctx) {
     if (calories === undefined) {
       calories =
         body.kind === "steps"
-          ? Math.round(body.steps * 0.04 * (weight / 70))
+          ? stepCalories(body.steps, weight)
           : Math.round(((MET[body.kind] ?? 4) * 3.5 * weight) / 200 * body.minutes);
     }
     const id = newId();
@@ -224,6 +226,27 @@ export function diaryRoutes({ db, auth, productFetcher }: Ctx) {
       id, me.id, body.day ?? localNow(req).day, body.kind, title, body.minutes, calories, body.steps, nowIso()
     ));
     res.status(201).json({ activity: { id, kind: body.kind, title, minutes: body.minutes, calories, steps: body.steps } });
+  });
+
+  // The phone reports its running total for a day, so replace the entry instead of adding another.
+  r.put("/activities/phone-steps", async (req, res) => {
+    const me = (await getUser(db, uid(req)));
+    const body = parseBody(z.object({ day: Day, steps: z.number().int().min(1).max(100000) }), req.body);
+    const steps = await db.tx(async () => {
+      const saved = await db.one<{ n: number | null }>(
+        "SELECT MAX(steps) n FROM activities WHERE user_id = ? AND day = ? AND kind = 'steps' AND title = ?",
+        me.id, body.day, PHONE_STEPS_TITLE
+      );
+      // Never go backwards: a reinstalled app starts counting again from zero.
+      const total = Math.max(body.steps, Number(saved?.n ?? 0));
+      await db.run("DELETE FROM activities WHERE user_id = ? AND day = ? AND kind = 'steps' AND title = ?", me.id, body.day, PHONE_STEPS_TITLE);
+      await db.run(
+        "INSERT INTO activities (id, user_id, day, kind, title, minutes, calories, steps, created_at) VALUES (?, ?, ?, 'steps', ?, 0, ?, ?, ?)",
+        newId(), me.id, body.day, PHONE_STEPS_TITLE, stepCalories(total, me.weight_kg ?? 70), total, nowIso()
+      );
+      return total;
+    });
+    res.json({ day: body.day, steps });
   });
 
   r.delete("/activities/:id", async (req, res) => {

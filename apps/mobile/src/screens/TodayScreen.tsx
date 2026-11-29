@@ -8,6 +8,7 @@ import { Button, Card, Chip, confirmAsync, Divider, ErrorBox, IconButton, Loadin
 import { addDays, dayLabel, todayStr } from "../lib/date";
 import { useNav } from "../state/nav";
 import { useApi, useSession } from "../state/session";
+import { useSteps } from "../state/steps";
 import { colors, font, MEAL_META, radius, series } from "../theme";
 
 const MEAL_ORDER: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
@@ -22,6 +23,7 @@ export function TodayScreen() {
   const [addFor, setAddFor] = useState<MealType | null>(null);
   const [openMeal, setOpenMeal] = useState<Meal | null>(null);
   const isToday = day === todayStr();
+  const stepCounter = useSteps();
 
   async function changeWater(delta: number) {
     if (!data) return;
@@ -36,7 +38,17 @@ export function TodayScreen() {
   }
 
   return (
-    <Screen refresh={<RefreshControl refreshing={false} onRefresh={reload} />}>
+    <Screen
+      refresh={
+        <RefreshControl
+          refreshing={false}
+          onRefresh={() => {
+            void stepCounter.sync();
+            reload();
+          }}
+        />
+      }
+    >
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={font.small}>{me?.displayName}</Text>
@@ -100,6 +112,16 @@ export function TodayScreen() {
               </View>
               <ProgressBar value={data.steps} max={data.goals.steps} />
             </View>
+            {isToday && (stepCounter.status === "off" || stepCounter.status === "blocked") && (
+              <Button
+                title={stepCounter.status === "blocked" ? "Allow step counting in settings" : "Count steps with this phone"}
+                icon="footsteps-outline"
+                variant="secondary"
+                small
+                onPress={stepCounter.enable}
+                style={{ marginTop: 12 }}
+              />
+            )}
             {data.activities.length > 0 && <Divider style={{ marginTop: 14 }} />}
             {data.activities.map((a) => (
               <Row key={a.id} icon="barbell-outline" title={a.title} right={<Text style={font.small}>{a.minutes ? `${a.minutes} min · ` : ""}{a.calories} kcal</Text>} />
