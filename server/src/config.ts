@@ -56,6 +56,11 @@ export const config = {
     anthropicModel: process.env.ANTHROPIC_MODEL || "claude-opus-5-5",
     anthropicEffort: (process.env.ANTHROPIC_EFFORT || "low") as "low" | "medium" | "high",
     openaiModel: process.env.OPENAI_MODEL || "gpt-4.1-mini",
-    geminiModel: process.env.GEMINI_MODEL || "gemini-3.8-flash"
+    geminiModel: process.env.GEMINI_MODEL || "gemini-3.8-flash",
+    /** Tried in order when the main model is overloaded or rate limited. */
+    geminiFallbackModels: (process.env.GEMINI_FALLBACK_MODELS || "gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite")
+      .split(",")
+      .map((m) => m.trim())
+      .filter(Boolean)
   }
 };

@@ -6,12 +6,19 @@ import type { AnalyzeInput } from "./types.js";
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
 
+const PER_MODEL_MS = 30_000;
+const TOTAL_BUDGET_MS = 60_000;
+
 type Interaction = {
   steps?: Array<{ type: string; content?: Array<{ type: string; text?: string }> }>;
 };
 
 /** Google Gemini through the Interactions API. https://ai.google.dev/gemini-api/docs/interactions */
-export async function analyzeWithGemini(input: AnalyzeInput, fetchImpl: typeof fetch = fetch): Promise<FoodAnalysis> {
+export async function analyzeWithGemini(
+  input: AnalyzeInput,
+  fetchImpl: typeof fetch = fetch,
+  opts: { retryDelayMs?: number } = {}
+): Promise<FoodAnalysis> {
   const content: Array<Record<string, string>> = [
     {
       type: "text",
@@ -20,33 +27,49 @@ export async function analyzeWithGemini(input: AnalyzeInput, fetchImpl: typeof f
   ];
   if (input.image) content.push({ type: "image", data: input.image.base64, mime_type: input.image.mimeType });
 
-  let res: Response;
-  try {
-    res = await fetchImpl(ENDPOINT, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-goog-api-key": process.env.GEMINI_API_KEY ?? "",
-        "api-revision": "2026-05-20"
-      },
-      body: JSON.stringify({
-        model: config.ai.geminiModel,
-        system_instruction: SYSTEM_PROMPT,
-        input: content,
-        response_format: { type: "text", mime_type: "application/json", schema: ANALYSIS_JSON_SCHEMA },
-        store: false
-      }),
-      signal: AbortSignal.timeout(60_000)
-    });
-  } catch {
-    throw new HttpError(503, "The food AI didn't respond. Try again in a moment.");
+  // Free-tier models are often "experiencing high demand", so try the next model rather than fail.
+  const models = [...new Set([config.ai.geminiModel, ...config.ai.geminiFallbackModels])];
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
+  let res: Response | undefined;
+  let lastStatus = 0;
+  for (const [attempt, model] of models.entries()) {
+    const remaining = deadline - Date.now();
+    if (remaining < 2_000) break;
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, opts.retryDelayMs ?? 800));
+    try {
+      const reply = await fetchImpl(ENDPOINT, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-goog-api-key": process.env.GEMINI_API_KEY ?? "",
+          "api-revision": "2026-05-20"
+        },
+        body: JSON.stringify({
+          model,
+          system_instruction: SYSTEM_PROMPT,
+          input: content,
+          response_format: { type: "text", mime_type: "application/json", schema: ANALYSIS_JSON_SCHEMA },
+          store: false
+        }),
+        signal: AbortSignal.timeout(Math.min(remaining, PER_MODEL_MS))
+      });
+      if (reply.ok) {
+        res = reply;
+        break;
+      }
+      lastStatus = reply.status;
+      console.warn(`[gemini] ${model} HTTP ${reply.status}: ${(await reply.text().catch(() => "")).slice(0, 500)}`);
+      if (reply.status === 401 || reply.status === 403) throw new HttpError(502, "Gemini rejected the API key. Check GEMINI_API_KEY.");
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      lastStatus = 0;
+      console.warn(`[gemini] ${model} did not respond: ${(error as Error).message}`);
+    }
   }
 
-  if (!res.ok) {
-    console.warn(`[gemini] HTTP ${res.status}: ${(await res.text().catch(() => "")).slice(0, 500)}`);
-    if (res.status === 429) throw new HttpError(503, "The free AI limit may be used up for now. Try again later or search the food instead.");
-    if (res.status === 401 || res.status === 403) throw new HttpError(502, "Gemini rejected the API key. Check GEMINI_API_KEY.");
-    throw new HttpError(502, `Food AI error (${res.status}).`);
+  if (!res) {
+    if (lastStatus === 429) throw new HttpError(503, "The free AI limit may be used up for now. Try again later or search the food instead.");
+    throw new HttpError(503, "The food AI is very busy right now. Try again in a minute, or search the food instead.");
   }
 
   const body = (await res.json()) as Interaction;
