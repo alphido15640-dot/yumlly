@@ -36,6 +36,16 @@ $text = $text -replace "(?m)^org\.gradle\.jvmargs=.*$", "org.gradle.jvmargs=-Xmx
 Set-Content -Path $props -Value $text -Encoding ascii
 "sdk.dir=$($env:ANDROID_HOME -replace '\\', '\\')" | Set-Content -Path (Join-Path $mobile "android\local.properties") -Encoding ascii
 
+# The server address is baked into the JavaScript bundle, but neither Gradle nor Metro
+# notices when only that environment variable changes. Drop both caches so it is rebuilt.
+foreach ($stale in @(
+    "$env:TEMP\metro-cache",
+    (Join-Path $mobile "android\app\build\generated\assets\createBundleReleaseJsAndAssets"),
+    (Join-Path $mobile "android\app\build\intermediates\assets\release")
+  )) {
+  if (Test-Path $stale) { Remove-Item $stale -Recurse -Force }
+}
+
 Set-Location (Join-Path $mobile "android")
 .\gradlew.bat assembleRelease --no-daemon --console=plain
 if ($LASTEXITCODE -ne 0) { throw "Gradle build failed" }
@@ -44,5 +54,18 @@ $version = (Get-Content (Join-Path $mobile "app.json") -Raw | ConvertFrom-Json).
 $dist = Join-Path $root "dist"
 New-Item -ItemType Directory -Force $dist | Out-Null
 $out = Join-Path $dist "Yumlly-$version.apk"
-Copy-Item (Join-Path $mobile "android\app\build\outputs\apk\release\app-release.apk") $out -Force
+$built = Join-Path $mobile "android\app\build\outputs\apk\release\app-release.apk"
+
+# Never hand out an APK that talks to the wrong server.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [IO.Compression.ZipFile]::OpenRead($built)
+try {
+  $reader = New-Object IO.StreamReader($zip.GetEntry("assets/index.android.bundle").Open())
+  $bundle = $reader.ReadToEnd()
+  $reader.Close()
+} finally { $zip.Dispose() }
+if (-not $bundle.Contains($ApiUrl)) { throw "The built APK does not contain $ApiUrl. Not copying it to dist." }
+Write-Host "Verified: the APK points at $ApiUrl"
+
+Copy-Item $built $out -Force
 Write-Host "APK ready: $out ($([math]::Round((Get-Item $out).Length / 1MB, 1)) MB)"
