@@ -249,6 +249,17 @@ export function diaryRoutes({ db, auth, productFetcher }: Ctx) {
     res.json({ day: body.day, steps });
   });
 
+  // The last few different workouts, so repeating one takes a single tap.
+  r.get("/activities/recent", async (req, res) => {
+    const workouts = await db.all<{ kind: string; title: string; minutes: number }>(
+      `SELECT kind, title, minutes FROM activities
+       WHERE user_id = ? AND kind <> 'steps' AND minutes > 0
+       GROUP BY kind, title, minutes ORDER BY MAX(created_at) DESC LIMIT 5`,
+      uid(req)
+    );
+    res.json({ workouts: workouts.map((w) => ({ kind: w.kind, title: w.title, minutes: Number(w.minutes) })) });
+  });
+
   r.delete("/activities/:id", async (req, res) => {
     const result = (await db.run("DELETE FROM activities WHERE id = ? AND user_id = ?", req.params.id, uid(req)));
     if (!result.changes) throw new HttpError(404, "Activity not found.");

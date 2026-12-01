@@ -1,4 +1,5 @@
 import { Ionicons } from "./src/components/Icon";
+import { Logo } from "./src/components/Logo";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -53,9 +54,10 @@ function Root() {
   const { status } = useSession();
   if (status === "loading") {
     return (
-      <View style={[styles.fill, { alignItems: "center", justifyContent: "center", backgroundColor: colors.bg }]}>
-        <Text style={styles.splash}>Yumlly</Text>
-        <ActivityIndicator color={colors.muted} style={{ marginTop: 20 }} />
+      <View style={[styles.fill, { alignItems: "center", justifyContent: "center", backgroundColor: colors.ink }]}>
+        <StatusBar style="light" />
+        <Logo layout="stacked" width={176} />
+        <ActivityIndicator color={colors.faint} style={{ marginTop: 28 }} />
       </View>
     );
   }
@@ -199,7 +201,6 @@ function TabBar() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  splash: { fontSize: 40, fontWeight: "700", letterSpacing: -1.5, color: colors.ink },
   tabBar: { backgroundColor: colors.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: 8 },
   tabInner: { flexDirection: "row", alignItems: "center", width: "100%", maxWidth: 560, alignSelf: "center" },
   tab: { flex: 1, alignItems: "center", gap: 3, paddingVertical: 2 },

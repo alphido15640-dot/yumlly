@@ -1,4 +1,5 @@
 import { Ionicons } from "../components/Icon";
+import { LogoBadge } from "../components/Logo";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -17,7 +18,7 @@ export function WelcomeScreen({ onStart, onLogin }: { onStart: () => void; onLog
     <SafeAreaView style={styles.wrap}>
       <View style={styles.inner}>
         <FadeIn>
-          <Text style={styles.logo}>Yumlly</Text>
+          <LogoBadge width={122} />
           <Text style={styles.tagline}>Nutrition and fitness,{"\n"}tracked with a photo.</Text>
         </FadeIn>
 
@@ -74,9 +75,8 @@ function Macro({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 24, justifyContent: "space-between" },
-  inner: { paddingTop: 36, width: "100%", maxWidth: 440, alignSelf: "center" },
-  logo: { fontSize: 22, fontWeight: "700", letterSpacing: -0.6, color: colors.ink },
-  tagline: { fontSize: 32, fontWeight: "700", letterSpacing: -1, color: colors.ink, marginTop: 28, lineHeight: 38 },
+  inner: { paddingTop: 20, width: "100%", maxWidth: 440, alignSelf: "center" },
+  tagline: { fontSize: 32, fontWeight: "700", letterSpacing: -1, color: colors.ink, marginTop: 20, lineHeight: 38 },
   preview: { marginTop: 32, borderWidth: 1, borderColor: colors.line, borderRadius: radius.xl, padding: 18 },
   score: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 3 },
   scoreText: { fontSize: 12, fontWeight: "600", color: colors.ink, fontVariant: ["tabular-nums"] },

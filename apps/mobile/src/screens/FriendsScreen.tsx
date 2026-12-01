@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { api } from "../api/client";
 import type { SearchUser } from "../api/types";
+import { LogoBadge } from "../components/Logo";
 import { Avatar, Button, Card, Divider, Empty, ErrorBox, Field, Loading, Screen, Segmented, SectionTitle, StreakBadge } from "../components/ui";
 import { useNav } from "../state/nav";
 import { useApi, useSession } from "../state/session";
@@ -18,7 +19,8 @@ export function FriendsScreen() {
 
   return (
     <Screen refresh={<RefreshControl refreshing={false} onRefresh={requests.reload} />}>
-      <View style={{ flexDirection: "row", alignItems: "center", paddingTop: 12, paddingBottom: 16 }}>
+      <LogoBadge width={80} style={{ marginTop: 10 }} />
+      <View style={{ flexDirection: "row", alignItems: "center", paddingTop: 8, paddingBottom: 16 }}>
         <Text style={[font.h1, { flex: 1 }]}>Friends</Text>
         {incoming > 0 && view !== "add" && (
           <Pressable onPress={() => setView("add")} accessibilityRole="button" style={styles.reqPill}>

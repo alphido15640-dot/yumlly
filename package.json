@@ -11,6 +11,6 @@
     "mobile": "npm --prefix apps/mobile start",
     "web": "npm --prefix apps/mobile run web",
     "typecheck": "npm --prefix server run typecheck && npm --prefix apps/mobile run typecheck",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-logo.mjs"
   }
 }

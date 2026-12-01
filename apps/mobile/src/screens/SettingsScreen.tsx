@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import { ServerAddress } from "../components/ServerAddress";
 import type { NotificationPrefs, Profile } from "../api/types";
 import { getPushPermission, pushSupport, registerForPush, type PushPermission } from "../lib/push";
+import { LogoBadge } from "../components/Logo";
 import { Avatar, Button, Card, Chip, confirmAsync, Field, Screen, SectionTitle, TopBar } from "../components/ui";
 import { pickFromLibrary } from "../lib/image";
 import { useNav } from "../state/nav";
@@ -175,7 +176,8 @@ export function SettingsScreen() {
       <SectionTitle title="Server" />
       <Text style={font.small}>Food AI: {health.data?.aiProvider ?? "…"}</Text>
       <ServerAddress compact />
-      <Text style={[font.small, { textAlign: "center", marginTop: 8, color: colors.faint }]}>Yumlly {APP_VERSION}</Text>
+      <LogoBadge layout="stacked" width={72} style={{ alignSelf: "center", marginTop: 24 }} />
+      <Text style={[font.small, { textAlign: "center", marginTop: 10 }]}>Version {APP_VERSION}</Text>
     </Screen>
   );
 }

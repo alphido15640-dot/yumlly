@@ -194,6 +194,7 @@ export const api = {
   logActivity: (b: { kind: string; minutes?: number; steps?: number; title?: string; day?: string }) =>
     post<{ activity: T.Activity }>("/activities", b),
   deleteActivity: (id: string) => del<void>(`/activities/${id}`),
+  recentWorkouts: () => get<{ workouts: Array<{ kind: string; title: string; minutes: number }> }>("/activities/recent"),
   syncPhoneSteps: (day: string, steps: number) => put<{ day: string; steps: number }>("/activities/phone-steps", { day, steps }),
   foods: (q: string) => get<{ foods: T.Food[] }>(`/foods?q=${encodeURIComponent(q)}`),
   barcode: (code: string) => get<T.BarcodeResult>(`/foods/barcode/${encodeURIComponent(code)}`),

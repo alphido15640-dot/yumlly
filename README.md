@@ -24,7 +24,7 @@ Yumlly is a social fitness and food app. Snap a meal like you'd snap a friend: A
 apps/mobile   Expo (iOS, Android, web) app
 server        Node + Express + SQLite API, food AI providers, tests, seed data
 docs          SETUP, ARCHITECTURE, YAZIO_TEARDOWN, ROADMAP
-scripts       make-icons.mjs (placeholder app icons)
+scripts       make-logo.mjs (pixel logo, app icons and splash)
 legacy        The previous Firebase scaffold and single-file app, kept for reference
 .tools        Portable Node.js and caches (not committed)
 ```

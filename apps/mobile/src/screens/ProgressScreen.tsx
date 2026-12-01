@@ -6,6 +6,7 @@ import { api } from "../api/client";
 import type { WeekInsights } from "../api/types";
 import { Avatar, Button, Card, Divider, Field, IconButton, Loading, ProgressBar, Screen, SectionTitle, Stat, type IconName } from "../components/ui";
 import { prettyDate, shortDay } from "../lib/date";
+import { LogoBadge } from "../components/Logo";
 import { useNav } from "../state/nav";
 import { useApi, useSession } from "../state/session";
 import { colors, font, radius } from "../theme";
@@ -30,6 +31,7 @@ export function ProgressScreen() {
         />
       }
     >
+      <LogoBadge width={80} style={{ marginTop: 10 }} />
       <View style={styles.header}>
         {me && <Avatar user={me} size={52} />}
         <View style={{ flex: 1 }}>
@@ -63,12 +65,8 @@ export function ProgressScreen() {
               {Math.min(streak.data.streak.current, streak.data.goal)} of {streak.data.goal} days toward your goal
             </Text>
           </View>
-          <View style={styles.calendar}>
-            {streak.data.calendar.map((c) => (
-              <View key={c.day} style={[styles.calCell, c.active && { backgroundColor: colors.ink }]} accessibilityLabel={`${c.day} ${c.active ? "logged" : "not logged"}`} />
-            ))}
-          </View>
-          <Text style={[font.small, { marginTop: 8 }]}>Last 5 weeks</Text>
+          <StreakGrid days={streak.data.calendar} />
+          <Text style={[font.small, { marginTop: 8 }]}>Last 5 weeks · filled days have a log</Text>
         </Card>
       ) : (
         <Loading />
@@ -114,6 +112,35 @@ export function ProgressScreen() {
       <SectionTitle title="Weight" />
       <WeightCard data={weights.data} onLogged={weights.reload} />
     </Screen>
+  );
+}
+
+const GAP = 6;
+
+/**
+ * Seven squares to a row. Sizes come from the measured width: percentage widths with an aspect
+ * ratio take up space on Android but can fail to paint.
+ */
+function StreakGrid({ days }: { days: Array<{ day: string; active: boolean }> }) {
+  const [width, setWidth] = useState(0);
+  const size = Math.floor((width - GAP * 6) / 7);
+  const weeks = Array.from({ length: Math.ceil(days.length / 7) }, (_, i) => days.slice(i * 7, i * 7 + 7));
+  return (
+    <View style={styles.calendar} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {size > 0 &&
+        weeks.map((week) => (
+          <View key={week[0].day} style={styles.calRow}>
+            {week.map((c) => (
+              <View
+                key={c.day}
+                style={[styles.calCell, { width: size, height: size }, c.active && styles.calCellActive]}
+                accessible
+                accessibilityLabel={`${c.day} ${c.active ? "logged" : "not logged"}`}
+              />
+            ))}
+          </View>
+        ))}
+    </View>
   );
 }
 
@@ -222,8 +249,10 @@ function WeightCard({ data, onLogged }: { data: Awaited<ReturnType<typeof api.we
 
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 14, paddingTop: 12 },
-  calendar: { flexDirection: "row", flexWrap: "wrap", gap: 5, marginTop: 20, justifyContent: "space-between" },
-  calCell: { width: "12.4%", aspectRatio: 1, borderRadius: 4, backgroundColor: colors.surface2 },
+  calendar: { gap: GAP, marginTop: 20 },
+  calRow: { flexDirection: "row", gap: GAP },
+  calCell: { borderRadius: 6, backgroundColor: colors.surface2 },
+  calCellActive: { backgroundColor: colors.ink },
   bars: { flexDirection: "row", alignItems: "flex-end" },
   goalLine: { position: "absolute", left: 0, right: 0, borderTopWidth: 1, borderStyle: "dashed", borderColor: colors.faint },
   insight: { flexDirection: "row", gap: 12, alignItems: "flex-start", paddingVertical: 12 }

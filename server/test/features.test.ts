@@ -104,6 +104,26 @@ describe("phone step sync", () => {
   });
 });
 
+describe("recent workouts", () => {
+  it("lists each different workout once, newest first, without steps", async () => {
+    const { token } = await signup("lifter");
+    const log = (body: Record<string, unknown>) => call("POST", "/activities", { token, body: { day: TODAY, ...body } });
+    await log({ kind: "run", minutes: 30 });
+    await new Promise((r) => setTimeout(r, 5));
+    await log({ kind: "strength", title: "Push-ups", minutes: 2 });
+    await new Promise((r) => setTimeout(r, 5));
+    await log({ kind: "run", minutes: 30 });
+    await log({ kind: "steps", steps: 900 });
+    const res = await call("GET", "/activities/recent", { token });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.workouts, [
+      { kind: "run", title: "Run", minutes: 30 },
+      { kind: "strength", title: "Push-ups", minutes: 2 }
+    ]);
+    assert.equal((await call("GET", "/activities/recent")).status, 401);
+  });
+});
+
 describe("barcode lookup", () => {
   let token: string;
   before(async () => {

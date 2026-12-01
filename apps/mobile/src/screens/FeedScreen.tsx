@@ -4,6 +4,7 @@ import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../api/client";
 import type { Snap, StoryGroup } from "../api/types";
+import { LogoBadge } from "../components/Logo";
 import { SnapVisual } from "../components/SnapVisual";
 import { Avatar, Button, confirmAsync, Divider, Empty, ErrorBox, FadeIn, IconButton, Loading, StreakBadge } from "../components/ui";
 import { timeAgo } from "../lib/date";
@@ -42,7 +43,10 @@ export function FeedScreen() {
   const header = (
     <View>
       <View style={styles.header}>
-        <Text style={[font.h1, { flex: 1 }]}>Feed</Text>
+        <View style={{ flex: 1 }}>
+          <LogoBadge width={80} style={{ marginBottom: 8 }} />
+          <Text style={font.h1}>Feed</Text>
+        </View>
         <IconButton icon="person-add-outline" label="Add friends" onPress={() => nav.setTab("friends")} />
       </View>
       <Stories groups={stories.data?.stories ?? []} />

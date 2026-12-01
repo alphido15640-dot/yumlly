@@ -1,0 +1,26 @@
+{
+  "apple": [
+    "......xx...",
+    ".....xx....",
+    "..xx.x.xx..",
+    ".x..xxxxxx.",
+    "x..xxxxxxxx",
+    "x.xxxxxxxxx",
+    "xx..xxx..xx",
+    "xx..xxx..xx",
+    "xxxxxxxxxxx",
+    ".xx.xxx.xx.",
+    ".xxx...xxx.",
+    "..xxxxxxx..",
+    "...xx.xx..."
+  ],
+  "word": [
+    "xx..xx.xx..xx.xx...xx.xx....xx...xx..xx",
+    "xx..xx.xx..xx.xxx.xxx.xx....xx...xx..xx",
+    "xx..xx.xx..xx.xxxxxxx.xx....xx...xx..xx",
+    ".xxxx..xx..xx.xx.x.xx.xx....xx....xxxx.",
+    "..xx...xx..xx.xx...xx.xx....xx.....xx..",
+    "..xx...xx..xx.xx...xx.xxxxx.xxxxx..xx..",
+    "..xx....xxxx..xx...xx.xxxxx.xxxxx..xx.."
+  ]
+}

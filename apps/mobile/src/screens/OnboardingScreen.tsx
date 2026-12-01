@@ -1,4 +1,5 @@
 import { Ionicons } from "../components/Icon";
+import { LogoBadge } from "../components/Logo";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -92,6 +93,7 @@ export function OnboardingScreen({ onBack }: { onBack: () => void }) {
         )}
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <FadeIn key={step} style={{ width: "100%", maxWidth: 520, alignSelf: "center" }}>
+            {step === "goal" && <LogoBadge width={96} style={{ marginBottom: 20 }} />}
             {step === "goal" && (
               <Choice
                 title="What is your main goal?"

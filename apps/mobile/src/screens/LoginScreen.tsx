@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { KeyboardAvoidingView, Platform, Text } from "react-native";
 import { api } from "../api/client";
+import { LogoBadge } from "../components/Logo";
 import { ServerAddress } from "../components/ServerAddress";
 import { Button, Field, Screen, TopBar } from "../components/ui";
 import { useSession } from "../state/session";
@@ -30,7 +31,8 @@ export function LoginScreen({ onBack }: { onBack: () => void }) {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Screen>
         <TopBar onBack={onBack} />
-        <Text style={[font.h1, { marginTop: 16 }]}>Log in</Text>
+        <LogoBadge layout="stacked" width={104} style={{ alignSelf: "center", marginTop: 8 }} />
+        <Text style={[font.h1, { marginTop: 24 }]}>Log in</Text>
         <Text style={[font.body, { marginTop: 6, marginBottom: 28, color: "#86868B" }]}>Welcome back.</Text>
         <Field label="Email or username" value={login} onChangeText={setLogin} autoCapitalize="none" autoComplete="username" placeholder="you@example.com" />
         <Field
