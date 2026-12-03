@@ -16,3 +16,6 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      # Optional fallback for when Google refuses the server's address. After deploying
+      # supabase/functions/gemini-relay (with "Verify JWT" off), set GEMINI_RELAY_URL to:
+      #   https://<project-ref>.supabase.co/functions/v1/gemini-relay?forceFunctionRegion=ap-south-1

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { analyzeWithGemini } from "../src/ai/gemini.js";
+import { analyzeWithGemini, setGeminiRelay } from "../src/ai/gemini.js";
 import { analyzeWithDemo } from "../src/ai/demo.js";
 import { emptyTotals } from "../src/nutrition.js";
 
@@ -47,6 +47,31 @@ describe("gemini provider", () => {
     const fake = (async () => (calls++, new Response("{}", { status: 403 }))) as unknown as typeof fetch;
     await assert.rejects(analyzeWithGemini(input, fake, { retryDelayMs: 0 }), /API key/);
     assert.equal(calls, 1);
+  });
+
+  it("repeats a location refusal through the relay, and keeps using it", async () => {
+    const refused = { error: { message: "User location is not supported for the API use." } };
+    const calls: Array<{ url: string; token?: string }> = [];
+    const fake = (async (url: string, init: RequestInit) => {
+      calls.push({ url, token: (init.headers as Record<string, string>)["x-relay-token"] });
+      if (!url.includes("relay.test")) return new Response(JSON.stringify(refused), { status: 400 });
+      return new Response(JSON.stringify({ steps: [{ type: "model_output", content: [{ type: "text", text: JSON.stringify(expected) }] }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    await assert.rejects(analyzeWithGemini(input, fake, { retryDelayMs: 0 }), /can't be reached/);
+    assert.ok(calls.every((c) => !c.token), "the token only ever goes to the relay");
+
+    setGeminiRelay({ url: "https://relay.test/fn", token: "t0ken" });
+    try {
+      calls.length = 0;
+      assert.deepEqual(await analyzeWithGemini(input, fake, { retryDelayMs: 0 }), expected);
+      assert.deepEqual(calls.map((c) => c.token), [undefined, "t0ken"]);
+      calls.length = 0;
+      await analyzeWithGemini(input, fake, { retryDelayMs: 0 });
+      assert.deepEqual(calls.map((c) => c.url), ["https://relay.test/fn"]);
+    } finally {
+      setGeminiRelay(undefined);
+    }
   });
 
   it("explains busy, quota and bad-output errors", async () => {

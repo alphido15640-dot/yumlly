@@ -1,3 +1,4 @@
+import { setGeminiRelay } from "./ai/gemini.js";
 import { createApp } from "./app.js";
 import { openFoodFactsFetcher } from "./barcode.js";
 import { config, resolveAiProvider } from "./config.js";
@@ -13,6 +14,8 @@ if (process.env.RENDER && !config.databaseUrl) {
 const db = new Db(config.databaseUrl ?? config.localDatabaseDir);
 await db.ready;
 const jwtSecret = config.jwtSecret ?? (await db.secret("jwt"));
+// The relay reads the same token from the database, so nobody has to copy a secret around.
+if (config.ai.geminiRelayUrl) setGeminiRelay({ url: config.ai.geminiRelayUrl, token: await db.secret("gemini_relay") });
 const sender = config.push.provider === "expo" ? new ExpoPushSender({ accessToken: config.push.expoAccessToken }) : new MemoryPushSender();
 const notifier = createNotifier(db, sender);
 const productFetcher = openFoodFactsFetcher({ baseUrl: config.barcode.baseUrl, userAgent: config.barcode.userAgent });

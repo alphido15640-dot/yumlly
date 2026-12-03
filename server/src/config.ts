@@ -57,6 +57,8 @@ export const config = {
     anthropicEffort: (process.env.ANTHROPIC_EFFORT || "low") as "low" | "medium" | "high",
     openaiModel: process.env.OPENAI_MODEL || "gpt-4.1-mini",
     geminiModel: process.env.GEMINI_MODEL || "gemini-3.8-flash",
+    /** Used only when Google refuses this server's address for its location. */
+    geminiRelayUrl: process.env.GEMINI_RELAY_URL || undefined,
     /** Tried in order when the main model is overloaded or rate limited. */
     geminiFallbackModels: (process.env.GEMINI_FALLBACK_MODELS || "gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite")
       .split(",")
