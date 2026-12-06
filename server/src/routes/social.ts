@@ -14,6 +14,7 @@ import {
   type MealRow,
   type UserRow
 } from "../services.js";
+import { blockedWith, isBlockedEitherWay, notHidden } from "../safety.js";
 import { duoStreak, personalStreak, type StreakInfo } from "../streaks.js";
 import { addDays, HttpError, json, localNow, newId, nowIso, parseBody } from "../util.js";
 import type { Ctx } from "./context.js";
@@ -110,11 +111,13 @@ export function socialRoutes({ db, auth, notifier }: Ctx) {
     const q = String(req.query.q ?? "").trim().toLowerCase().replace(/^@/, "");
     if (q.length < 2) return void res.json({ users: [] });
     const like = `%${q.replace(/[%_]/g, "")}%`;
+    const blocked = await blockedWith(db, me);
     const users = (await Promise.all((await db
       .all<UserRow>(
         "SELECT * FROM users WHERE id != ? AND (username LIKE ? OR LOWER(display_name) LIKE ?) ORDER BY username LIMIT 20",
         me, like, like
       ))
+      .filter((u) => !blocked.has(u.id))
       .map(async (u) => {
         const f = (await friendshipBetween(db, me, u.id));
         const relation = !f ? "none" : f.status === "accepted" ? "friends" : f.requester_id === me ? "requested" : "incoming";
@@ -126,7 +129,7 @@ export function socialRoutes({ db, auth, notifier }: Ctx) {
   r.get("/users/:username", async (req, res) => {
     const me = uid(req);
     const user = (await db.one<UserRow>("SELECT * FROM users WHERE username = ?", req.params.username.toLowerCase()));
-    if (!user) throw new HttpError(404, "User not found.");
+    if (!user || (user.id !== me && (await isBlockedEitherWay(db, me, user.id)))) throw new HttpError(404, "User not found.");
     const today = localNow(req).day;
     const f = (await friendshipBetween(db, me, user.id));
     const relation = user.id === me ? "self" : !f ? "none" : f.status === "accepted" ? "friends" : f.requester_id === me ? "requested" : "incoming";
@@ -134,7 +137,10 @@ export function socialRoutes({ db, auth, notifier }: Ctx) {
     const streakOf = streakCache(db, today);
     const snaps = canSee
       ? (await Promise.all((await db
-          .all<SnapRow>("SELECT * FROM snaps WHERE user_id = ? AND in_feed = 1 ORDER BY created_at DESC LIMIT 24", user.id))
+          .all<SnapRow>(
+            `SELECT * FROM snaps WHERE user_id = ? AND in_feed = 1 AND (user_id = ? OR ${notHidden("snaps", "snap")}) ORDER BY created_at DESC LIMIT 24`,
+            user.id, me
+          ))
           .map(async (s) => (await snapDto(db, s, me, streakOf)))))
       : [];
     res.json({
@@ -186,6 +192,8 @@ export function socialRoutes({ db, auth, notifier }: Ctx) {
     const target = (await db.one<UserRow>("SELECT * FROM users WHERE username = ?", username.toLowerCase().replace(/^@/, "")));
     if (!target) throw new HttpError(404, "No Yumlly user with that username.");
     if (target.id === me.id) throw new HttpError(400, "You can't add yourself.");
+    // Same answer as an unknown name, so a blocked person cannot tell they were blocked.
+    if (await isBlockedEitherWay(db, me.id, target.id)) throw new HttpError(404, "No Yumlly user with that username.");
     const existing = (await friendshipBetween(db, me.id, target.id));
     const day = localNow(req).day;
     if (existing?.status === "accepted") throw new HttpError(409, "You're already friends.");
@@ -299,8 +307,9 @@ export function socialRoutes({ db, auth, notifier }: Ctx) {
     const placeholders = ids.map(() => "?").join(",");
     const rows = (await db.all<SnapRow>(
       `SELECT * FROM snaps WHERE in_feed = 1 AND user_id IN (${placeholders}) AND created_at < ?
+       AND (user_id = ? OR ${notHidden("snaps", "snap")})
        ORDER BY created_at DESC LIMIT 20`,
-      ...ids, before
+      ...ids, before, me
     ));
     const streakOf = streakCache(db, localNow(req).day);
     const snaps = (await Promise.all(rows.map(async (s) => (await snapDto(db, s, me, streakOf)))));
@@ -312,8 +321,9 @@ export function socialRoutes({ db, auth, notifier }: Ctx) {
     const ids = [me, ...(await friendIds(db, me))];
     const placeholders = ids.map(() => "?").join(",");
     const rows = (await db.all<SnapRow>(
-      `SELECT * FROM snaps WHERE in_story = 1 AND expires_at > ? AND user_id IN (${placeholders}) ORDER BY created_at ASC`,
-      nowIso(), ...ids
+      `SELECT * FROM snaps WHERE in_story = 1 AND expires_at > ? AND user_id IN (${placeholders})
+       AND (user_id = ? OR ${notHidden("snaps", "snap")}) ORDER BY created_at ASC`,
+      nowIso(), ...ids, me
     ));
     const streakOf = streakCache(db, localNow(req).day);
     const groups = new Map<string, Awaited<ReturnType<typeof snapDto>>[]>();
@@ -381,12 +391,15 @@ export function socialRoutes({ db, auth, notifier }: Ctx) {
   r.get("/snaps/:id/comments", async (req, res) => {
     const me = uid(req);
     const snap = (await visibleSnap(db, req.params.id, me));
+    const blocked = await blockedWith(db, me);
     const comments = (await db
       .all<UserRow & { comment_id: string; text: string; comment_at: string }>(
         `SELECT u.*, c.id comment_id, c.text, c.created_at comment_at FROM comments c JOIN users u ON u.id = c.user_id
-         WHERE c.snap_id = ? ORDER BY c.created_at ASC`,
-        snap.id
+         WHERE c.snap_id = ? AND (c.user_id = ? OR ${notHidden("comments", "comment").replace("comments.id", "c.id")})
+         ORDER BY c.created_at ASC`,
+        snap.id, me
       ))
+      .filter((row) => !blocked.has(row.id))
       .map((row) => ({ id: row.comment_id, text: row.text, createdAt: row.comment_at, author: toPublicUser(row), isMine: row.id === me }));
     res.json({ comments });
   });
@@ -444,7 +457,8 @@ export function socialRoutes({ db, auth, notifier }: Ctx) {
     const rows = (await db.all<{ id: string; actor_id: string | null; type: string; snap_id: string | null; body: string; read: number; created_at: string }>(
       "SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 50", me
     ));
-    const notifications = (await Promise.all(rows.map(async (n) => ({
+    const blocked = await blockedWith(db, me);
+    const notifications = (await Promise.all(rows.filter((n) => !n.actor_id || !blocked.has(n.actor_id)).map(async (n) => ({
       id: n.id,
       type: n.type,
       body: n.body,

@@ -173,6 +173,12 @@ export function SettingsScreen() {
           }}
         />
       </Card>
+      <SectionTitle title="Blocked people" />
+      <BlockedPeople />
+      <Text style={[font.small, { marginTop: 10 }]}>
+        Posts, comments and accounts that break our rules (nudity, harassment, violence, spam or dangerous advice) are removed. You can report anything from its ⋯ menu.
+      </Text>
+
       <SectionTitle title="Server" />
       <Text style={font.small}>Food AI: {health.data?.aiProvider ?? "…"}</Text>
       <ServerAddress compact />
@@ -183,6 +189,43 @@ export function SettingsScreen() {
 }
 
 const APP_VERSION = Constants.expoConfig?.version ?? "";
+
+function BlockedPeople() {
+  const nav = useNav();
+  const { bump } = useSession();
+  const { data, loading, error, reload } = useApi(() => api.blocks(), []);
+  if (loading && !data) return <Text style={font.small}>Loading…</Text>;
+  if (error && !data) return <Text style={font.small}>Couldn't load this list.</Text>;
+  if (!data?.users.length) return <Text style={font.small}>You haven't blocked anyone.</Text>;
+  return (
+    <Card style={{ paddingVertical: 4 }}>
+      {data.users.map((u, i) => (
+        <View key={u.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: colors.line }}>
+          <Avatar user={u} size={36} />
+          <View style={{ flex: 1 }}>
+            <Text style={font.h3}>{u.displayName}</Text>
+            <Text style={font.small}>@{u.username}</Text>
+          </View>
+          <Button
+            title="Unblock"
+            small
+            variant="secondary"
+            onPress={async () => {
+              try {
+                await api.unblock(u.id);
+                nav.toast(`Unblocked ${u.displayName}`);
+                bump();
+                reload();
+              } catch (e) {
+                nav.toast((e as Error).message, "bad");
+              }
+            }}
+          />
+        </View>
+      ))}
+    </Card>
+  );
+}
 
 const PREFS: Array<{ key: keyof NotificationPrefs; label: string; hint: string }> = [
   { key: "streaks", label: "Streak reminders", hint: "8 pm heads-up if a streak is about to end" },

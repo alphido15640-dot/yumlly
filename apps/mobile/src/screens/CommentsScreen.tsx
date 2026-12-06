@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../api/client";
+import { SafetySheet, type SafetyTarget } from "../components/SafetySheet";
 import { Avatar, Empty, ErrorBox, Loading, TopBar } from "../components/ui";
 import { timeAgo } from "../lib/date";
 import { useNav } from "../state/nav";
@@ -15,6 +16,7 @@ export function CommentsScreen({ params }: { params: { snapId: string } }) {
   const { data, error, loading, reload, setData } = useApi(() => api.comments(params.snapId), [params.snapId]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [safety, setSafety] = useState<SafetyTarget | null>(null);
 
   async function send() {
     const body = text.trim();
@@ -56,6 +58,11 @@ export function CommentsScreen({ params }: { params: { snapId: string } }) {
                 </Text>
                 <Text style={[font.body, { color: colors.ink, marginTop: 2 }]}>{item.text}</Text>
               </View>
+              {!item.isMine && (
+                <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel="Report or block" onPress={() => setSafety({ type: "comment", id: item.id, user: item.author })}>
+                  <Ionicons name="flag-outline" size={16} color={colors.muted} />
+                </Pressable>
+              )}
               {item.isMine && (
                 <Pressable
                   hitSlop={8}
@@ -72,6 +79,7 @@ export function CommentsScreen({ params }: { params: { snapId: string } }) {
           )}
           ListEmptyComponent={loading ? <Loading /> : error ? <ErrorBox message={error} onRetry={reload} /> : <Empty icon="chatbubble-outline" title="No comments yet" body="Start the conversation." />}
         />
+        <SafetySheet target={safety} onClose={() => setSafety(null)} onBlocked={reload} />
         <View style={styles.composer}>
           <TextInput
             value={text}

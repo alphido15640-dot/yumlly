@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { api } from "../api/client";
-import { Avatar, Button, confirmAsync, Divider, Empty, ErrorBox, Loading, Screen, Stat, TopBar } from "../components/ui";
+import { SafetySheet } from "../components/SafetySheet";
+import { Avatar, Button, confirmAsync, Divider, Empty, ErrorBox, IconButton, Loading, Screen, Stat, TopBar } from "../components/ui";
 import { useNav } from "../state/nav";
 import { useApi, useSession } from "../state/session";
 import { colors, font, radius } from "../theme";
@@ -11,6 +12,7 @@ export function ProfileScreen({ params }: { params: { username: string } }) {
   const nav = useNav();
   const { bump } = useSession();
   const { data, error, loading, reload, setData } = useApi(() => api.userPage(params.username), [params.username]);
+  const [safety, setSafety] = useState(false);
 
   async function act(fn: () => Promise<unknown>, msg: string) {
     try {
@@ -25,7 +27,12 @@ export function ProfileScreen({ params }: { params: { username: string } }) {
 
   return (
     <Screen>
-      <TopBar title={data ? `@${data.user.username}` : ""} onBack={nav.pop} />
+      <TopBar
+        title={data ? `@${data.user.username}` : ""}
+        onBack={nav.pop}
+        right={data && data.relation !== "self" ? <IconButton icon="ellipsis-horizontal" label="Report or block" plain onPress={() => setSafety(true)} /> : undefined}
+      />
+      <SafetySheet target={safety && data ? { type: "user", id: data.user.id, user: data.user } : null} onClose={() => setSafety(false)} onBlocked={nav.pop} />
       {loading && !data && <Loading />}
       {error && !data && <ErrorBox message={error} onRetry={reload} />}
       {data && (
@@ -72,7 +79,7 @@ export function ProfileScreen({ params }: { params: { username: string } }) {
           {data.relation === "friends" || data.relation === "self" ? (
             data.snaps.length ? (
               data.snaps.map((s) => (
-                <SnapCard key={s.id} snap={s} onChange={(n) => setData({ ...data, snaps: data.snaps.map((x) => (x.id === n.id ? n : x)) })} onDeleted={reload} />
+                <SnapCard key={s.id} snap={s} onChange={(n) => setData({ ...data, snaps: data.snaps.map((x) => (x.id === n.id ? n : x)) })} onDeleted={reload} onBlocked={nav.pop} />
               ))
             ) : (
               <Empty icon="images-outline" title="No posts yet" />

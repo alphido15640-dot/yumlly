@@ -199,6 +199,11 @@ export const api = {
   foods: (q: string) => get<{ foods: T.Food[] }>(`/foods?q=${encodeURIComponent(q)}`),
   barcode: (code: string) => get<T.BarcodeResult>(`/foods/barcode/${encodeURIComponent(code)}`),
 
+  report: (b: { type: "snap" | "comment" | "user"; id: string; reason: string; details?: string }) => post<{ ok: boolean; userId: string }>("/reports", b),
+  block: (userId: string) => post<{ ok: boolean }>(`/blocks/${userId}`),
+  unblock: (userId: string) => del<void>(`/blocks/${userId}`),
+  blocks: () => get<{ users: Array<T.PublicUser & { blockedAt: string }> }>("/blocks"),
+
   searchUsers: (q: string) => get<{ users: T.SearchUser[] }>(`/users/search?q=${encodeURIComponent(q)}`),
   userPage: (username: string) => get<T.UserPage>(`/users/${encodeURIComponent(username)}`),
   friends: () => get<{ friends: T.Friend[] }>("/friends"),

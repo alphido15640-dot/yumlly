@@ -104,6 +104,92 @@ describe("phone step sync", () => {
   });
 });
 
+describe("report and block", () => {
+  type Person = Awaited<ReturnType<typeof signup>> & { name: string };
+  const people: Record<string, Person> = {};
+
+  async function befriend(a: Person, b: Person) {
+    const asked = await call("POST", "/friends/requests", { token: a.token, body: { username: b.name } });
+    assert.equal(asked.status, 201, JSON.stringify(asked.body));
+    assert.equal((await call("POST", `/friends/requests/${asked.body.id}/accept`, { token: b.token })).status, 200);
+  }
+
+  before(async () => {
+    for (const name of ["safeana", "safeben", "safecy", "safedee", "safeeli"]) people[name] = { ...(await signup(name)), name };
+    for (const other of ["safeben", "safecy", "safedee", "safeeli"]) await befriend(people.safeana, people[other]);
+  });
+
+  const feedIds = async (p: Person) => (await call("GET", "/feed", { token: p.token })).body.snaps.map((s: Json) => s.id as string);
+
+  it("hides a post from everyone but its author once three people report it", async () => {
+    const { safeana, safeben, safecy, safedee, safeeli } = people;
+    const snap = (await call("POST", "/snaps", { token: safeana.token, body: { kind: "moment", caption: "bad post" } })).body.snap;
+    assert.ok((await feedIds(safeeli)).includes(snap.id));
+
+    for (const reporter of [safeben, safecy]) {
+      assert.equal((await call("POST", "/reports", { token: reporter.token, body: { type: "snap", id: snap.id, reason: "spam" } })).status, 201);
+    }
+    assert.ok((await feedIds(safeeli)).includes(snap.id), "two reports are not enough");
+
+    // The same person reporting again changes nothing; a third person hides it.
+    await call("POST", "/reports", { token: safeben.token, body: { type: "snap", id: snap.id, reason: "spam" } });
+    assert.ok((await feedIds(safeeli)).includes(snap.id));
+    const third = await call("POST", "/reports", { token: safedee.token, body: { type: "snap", id: snap.id, reason: "nudity", details: "not food" } });
+    assert.equal(third.body.userId, safeana.id);
+    assert.ok(!(await feedIds(safeeli)).includes(snap.id));
+    assert.ok((await feedIds(safeana)).includes(snap.id), "the author still sees it");
+  });
+
+  it("checks what can be reported", async () => {
+    const { safeana, safeben } = people;
+    const anaSnap = (await call("POST", "/snaps", { token: safeana.token, body: { kind: "moment", caption: "mine" } })).body.snap;
+    assert.equal((await call("POST", "/reports", { token: safeana.token, body: { type: "snap", id: anaSnap.id, reason: "spam" } })).status, 400);
+    assert.equal((await call("POST", "/reports", { token: safeben.token, body: { type: "snap", id: "nope", reason: "spam" } })).status, 404);
+    assert.equal((await call("POST", "/reports", { token: safeben.token, body: { type: "user", id: safeben.id, reason: "spam" } })).status, 400);
+    assert.equal((await call("POST", "/reports", { token: safeben.token, body: { type: "snap", id: anaSnap.id, reason: "banana" } })).status, 400);
+    assert.equal((await call("POST", "/reports", { body: { type: "user", id: safeana.id, reason: "spam" } })).status, 401);
+  });
+
+  it("hides reported comments and comments from blocked people", async () => {
+    const { safeana, safeben, safecy } = people;
+    const snap = (await call("POST", "/snaps", { token: safeana.token, body: { kind: "moment", caption: "talk" } })).body.snap;
+    const comment = (await call("POST", `/snaps/${snap.id}/comments`, { token: safeben.token, body: { text: "rude words" } })).body.comment;
+    const texts = async (p: Person) => (await call("GET", `/snaps/${snap.id}/comments`, { token: p.token })).body.comments.map((c: Json) => c.text);
+    assert.deepEqual(await texts(safecy), ["rude words"]);
+
+    assert.equal((await call("POST", "/blocks/" + safeben.id, { token: safecy.token })).status, 201);
+    assert.deepEqual(await texts(safecy), [], "cy no longer sees ben's comment");
+    assert.deepEqual(await texts(safeana), ["rude words"], "others still do");
+
+    assert.equal((await call("POST", "/reports", { token: safeana.token, body: { type: "comment", id: comment.id, reason: "harassment" } })).status, 201);
+  });
+
+  it("blocking ends the friendship and hides each person from the other", async () => {
+    const { safeana, safeeli } = people;
+    assert.equal((await call("POST", `/blocks/${safeeli.id}`, { token: safeana.token })).status, 201);
+
+    assert.equal((await call("GET", `/users/${safeeli.name}`, { token: safeana.token })).status, 404);
+    assert.equal((await call("GET", `/users/${safeana.name}`, { token: safeeli.token })).status, 404);
+    assert.deepEqual((await call("GET", `/users/search?q=${safeeli.name}`, { token: safeana.token })).body.users, []);
+    assert.deepEqual((await call("GET", `/users/search?q=${safeana.name}`, { token: safeeli.token })).body.users, []);
+    assert.equal((await call("POST", "/friends/requests", { token: safeeli.token, body: { username: safeana.name } })).status, 404);
+
+    const friends = (await call("GET", "/friends", { token: safeana.token })).body.friends.map((f: Json) => f.id);
+    assert.ok(!friends.includes(safeeli.id));
+    const snap = (await call("POST", "/snaps", { token: safeana.token, body: { kind: "moment", caption: "after block" } })).body.snap;
+    assert.ok(!(await feedIds(safeeli)).includes(snap.id));
+
+    const listed = await call("GET", "/blocks", { token: safeana.token });
+    assert.deepEqual(listed.body.users.map((u: Json) => u.id), [safeeli.id]);
+    assert.equal((await call("POST", `/blocks/${safeana.id}`, { token: safeana.token })).status, 400);
+
+    assert.equal((await call("DELETE", `/blocks/${safeeli.id}`, { token: safeana.token })).status, 204);
+    assert.equal((await call("GET", "/blocks", { token: safeana.token })).body.users.length, 0);
+    // Unblocking does not bring the friendship back.
+    assert.equal((await call("GET", `/users/${safeeli.name}`, { token: safeana.token })).body.relation, "none");
+  });
+});
+
 describe("recent workouts", () => {
   it("lists each different workout once, newest first, without steps", async () => {
     const { token } = await signup("lifter");

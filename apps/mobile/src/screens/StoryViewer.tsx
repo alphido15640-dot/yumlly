@@ -5,6 +5,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../api/client";
 import type { StoryGroup } from "../api/types";
+import { SafetySheet } from "../components/SafetySheet";
 import { SnapVisual } from "../components/SnapVisual";
 import { Avatar } from "../components/ui";
 import { timeAgo } from "../lib/date";
@@ -20,6 +21,7 @@ export function StoryViewer({ params }: { params: { groups: StoryGroup[]; startI
   const [g, setG] = useState(params.startIndex);
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [safety, setSafety] = useState(false);
   const [viewers, setViewers] = useState<number | null>(null);
   const progress = useRef(new Animated.Value(0)).current;
   const group = params.groups[g];
@@ -92,6 +94,11 @@ export function StoryViewer({ params }: { params: { groups: StoryGroup[]; startI
             <Text style={styles.name}>{group.isMine ? "Your story" : group.user.displayName}</Text>
             <Text style={styles.sub}>{timeAgo(snap.createdAt)}{group.user.streak > 0 ? ` · ${group.user.streak}-day streak` : ""}</Text>
           </View>
+          {!snap.isMine && (
+            <Pressable onPress={() => { setPaused(true); setSafety(true); }} hitSlop={12} accessibilityRole="button" accessibilityLabel="Report or block">
+              <Ionicons name="ellipsis-horizontal" size={24} color={colors.white} />
+            </Pressable>
+          )}
           <Pressable onPress={close} hitSlop={12} accessibilityLabel="Close story">
             <Ionicons name="close" size={28} color={colors.white} />
           </Pressable>
@@ -128,6 +135,14 @@ export function StoryViewer({ params }: { params: { groups: StoryGroup[]; startI
           )}
         </View>
       </SafeAreaView>
+      <SafetySheet
+        target={safety ? { type: "snap", id: snap.id, user: group.user } : null}
+        onClose={() => {
+          setSafety(false);
+          setPaused(false);
+        }}
+        onBlocked={close}
+      />
     </View>
   );
 }

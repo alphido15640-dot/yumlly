@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../api/client";
 import type { Snap, StoryGroup } from "../api/types";
 import { LogoBadge } from "../components/Logo";
+import { SafetySheet } from "../components/SafetySheet";
 import { SnapVisual } from "../components/SnapVisual";
 import { Avatar, Button, confirmAsync, Divider, Empty, ErrorBox, FadeIn, IconButton, Loading, StreakBadge } from "../components/ui";
 import { timeAgo } from "../lib/date";
@@ -136,9 +137,10 @@ function Stories({ groups }: { groups: StoryGroup[] }) {
   );
 }
 
-export function SnapCard({ snap, onChange, onDeleted }: { snap: Snap; onChange: (s: Snap) => void; onDeleted?: () => void }) {
+export function SnapCard({ snap, onChange, onDeleted, onBlocked }: { snap: Snap; onChange: (s: Snap) => void; onDeleted?: () => void; onBlocked?: () => void }) {
   const nav = useNav();
   const [picker, setPicker] = useState(false);
+  const [safety, setSafety] = useState(false);
 
   async function react(key: string) {
     setPicker(false);
@@ -180,7 +182,13 @@ export function SnapCard({ snap, onChange, onDeleted }: { snap: Snap; onChange: 
             <Ionicons name="ellipsis-horizontal" size={18} color={colors.muted} />
           </Pressable>
         )}
+        {!snap.isMine && (
+          <Pressable hitSlop={10} accessibilityRole="button" accessibilityLabel="Report or block" onPress={() => setSafety(true)}>
+            <Ionicons name="ellipsis-horizontal" size={18} color={colors.muted} />
+          </Pressable>
+        )}
       </Pressable>
+      <SafetySheet target={safety ? { type: "snap", id: snap.id, user: snap.author } : null} onClose={() => setSafety(false)} onBlocked={onBlocked} />
       <SnapVisual kind={snap.kind} imageUri={snap.imageUrl} caption={snap.caption} stats={snap.stats} />
       <View style={styles.actions}>
         <Pressable onPress={() => react(snap.myReaction ?? REACTIONS[0].key)} onLongPress={() => setPicker(true)} style={styles.action} accessibilityRole="button" accessibilityLabel={mine ? `Remove ${mine.label} reaction` : "React"}>

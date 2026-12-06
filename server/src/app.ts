@@ -8,6 +8,7 @@ import type { Db } from "./db.js";
 import { accountRoutes } from "./routes/account.js";
 import { diaryRoutes } from "./routes/diary.js";
 import { insightRoutes } from "./routes/insights.js";
+import { safetyRoutes } from "./routes/safety.js";
 import { socialRoutes } from "./routes/social.js";
 import { rateLimit } from "./rate-limit.js";
 import { HttpError } from "./util.js";
@@ -59,6 +60,7 @@ export function createApp(opts: {
   app.use(accountRoutes(ctx));
   app.use(diaryRoutes(ctx));
   app.use(socialRoutes(ctx));
+  app.use(safetyRoutes(ctx));
   app.use(insightRoutes(ctx));
 
   app.use((_req, _res, next) => next(new HttpError(404, "Not found.")));

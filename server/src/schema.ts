@@ -190,6 +190,37 @@ CREATE INDEX idx_uploads_user ON uploads(user_id);
 CREATE TABLE app_secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
+/** Report and block: required for any app where people post for others to see. */
+const SAFETY = `
+CREATE TABLE blocks (
+  blocker_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (blocker_id, blocked_id)
+);
+CREATE INDEX idx_blocks_blocked ON blocks(blocked_id);
+
+-- target_id is a snap id, a comment id or a user id, depending on target_type.
+CREATE TABLE reports (
+  id TEXT PRIMARY KEY,
+  reporter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_type TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  target_user_id TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  details TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  created_at TEXT NOT NULL,
+  UNIQUE (reporter_id, target_type, target_id)
+);
+CREATE INDEX idx_reports_target ON reports(target_type, target_id);
+CREATE INDEX idx_reports_status ON reports(status, created_at);
+
+ALTER TABLE blocks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reports ENABLE ROW LEVEL SECURITY;
+`;
+
 export const MIGRATIONS: string[] = [
-  INITIAL + TABLES.map((t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`).join("\n")
+  INITIAL + TABLES.map((t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`).join("\n"),
+  SAFETY
 ];
