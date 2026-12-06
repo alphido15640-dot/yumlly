@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { localDateTime } from "../lib/date";
+import { emitRewards } from "../lib/rewards";
 import type * as T from "./types";
 
 const TOKEN_KEY = "yumlly.token";
@@ -141,6 +142,8 @@ async function request<R>(method: string, path: string, body?: unknown): Promise
     if (res.status === 401 && token && onUnauthorized) onUnauthorized();
     throw new ApiError(res.status, (data as { error?: string }).error || `Request failed (${res.status})`);
   }
+  const rewards = (data as { rewards?: T.Rewards }).rewards;
+  if (rewards) emitRewards(rewards);
   return data as R;
 }
 
@@ -239,5 +242,7 @@ export const api = {
   notifications: () => get<{ notifications: T.Notification[]; unread: number }>("/notifications"),
   readNotifications: () => post<{ ok: boolean }>("/notifications/read"),
   streak: () => get<T.StreakCalendar>("/streak"),
+  game: () => get<T.Game>("/game"),
+  buyFreeze: () => post<T.Game>("/game/freeze"),
   week: () => get<T.WeekInsights>("/insights/week")
 };

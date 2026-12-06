@@ -220,7 +220,48 @@ ALTER TABLE blocks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE reports ENABLE ROW LEVEL SECURITY;
 `;
 
+/** Game: XP, streak freezes and badges. */
+const GAME = `
+-- Everyone starts with one streak freeze. settled_through is the last day whose missed meals have been dealt with.
+ALTER TABLE users ADD COLUMN freezes INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE users ADD COLUMN settled_through TEXT;
+
+-- One row per reward. "key" makes every reward claimable once (for example meal:<id> or quest_water:<day>).
+-- Positive amounts are earned XP (they set the level); negative ones are XP spent on freezes.
+CREATE TABLE xp_events (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  key TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE (user_id, key)
+);
+CREATE INDEX idx_xp_user_day ON xp_events(user_id, day);
+
+-- Days on which a freeze kept a streak alive.
+CREATE TABLE streak_freezes (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, day)
+);
+
+CREATE TABLE badges_earned (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  badge TEXT NOT NULL,
+  earned_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, badge)
+);
+
+ALTER TABLE xp_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE streak_freezes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE badges_earned ENABLE ROW LEVEL SECURITY;
+`;
+
 export const MIGRATIONS: string[] = [
   INITIAL + TABLES.map((t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`).join("\n"),
-  SAFETY
+  SAFETY,
+  GAME
 ];

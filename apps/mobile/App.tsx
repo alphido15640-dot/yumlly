@@ -1,5 +1,6 @@
 import { Ionicons } from "./src/components/Icon";
 import { Logo } from "./src/components/Logo";
+import { RewardsHost } from "./src/components/RewardsHost";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -12,6 +13,7 @@ import { AnalysisScreen } from "./src/screens/AnalysisScreen";
 import { CommentsScreen } from "./src/screens/CommentsScreen";
 import { FeedScreen } from "./src/screens/FeedScreen";
 import { FriendsScreen } from "./src/screens/FriendsScreen";
+import { GameScreen } from "./src/screens/GameScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { NotificationsScreen } from "./src/screens/NotificationsScreen";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
@@ -112,6 +114,7 @@ function MainApp() {
           <RouteView route={top} />
         </SlideIn>
       )}
+      <RewardsHost />
     </View>
   );
 }
@@ -153,6 +156,8 @@ function RouteView({ route }: { route: Route }) {
       return <ShareScreen params={route.params} />;
     case "activity":
       return <ActivityScreen params={route.params} />;
+    case "game":
+      return <GameScreen />;
     case "settings":
       return <SettingsScreen />;
     case "scanner":

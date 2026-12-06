@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { z } from "zod";
 import { analyzeMeal } from "../ai/index.js";
 import { FoodItemSchema, MEAL_TYPES } from "../ai/schema.js";
@@ -14,6 +14,7 @@ import {
   toMeal,
   type MealRow
 } from "../services.js";
+import { awardProgress, worthShowing } from "../gamification.js";
 import { personalStreak, PHONE_STEPS_TITLE } from "../streaks.js";
 import { addDays, HttpError, isDay, localNow, newId, nowIso, parseBody } from "../util.js";
 import type { Ctx } from "./context.js";
@@ -76,6 +77,9 @@ const ActivityInput = z.object({
 });
 
 export function diaryRoutes({ db, auth, productFetcher }: Ctx) {
+  /** What the user just earned for `day`, or nothing. Sent along with the saved entry so the app can celebrate. */
+  const rewardsFor = async (req: Request, userId: string, day: string) =>
+    worthShowing(await awardProgress(db, userId, day, localNow(req).day));
   const r = Router();
   r.use(["/diary", "/meals", "/water", "/weights", "/activities", "/foods", "/ai"], auth.requireAuth);
 
@@ -131,7 +135,7 @@ export function diaryRoutes({ db, auth, productFetcher }: Ctx) {
       body.source, nowIso()
     ));
     const meal = (await db.one<MealRow>("SELECT * FROM meals WHERE id = ?", id))!;
-    res.status(201).json({ meal: toMeal(meal) });
+    res.status(201).json({ meal: toMeal(meal), rewards: await rewardsFor(req, me, meal.day) });
   });
 
   r.patch("/meals/:id", async (req, res) => {
@@ -182,7 +186,11 @@ export function diaryRoutes({ db, auth, productFetcher }: Ctx) {
       (await db.run("INSERT INTO water (user_id, day, ml) VALUES (?, ?, 0) ON CONFLICT (user_id, day) DO NOTHING", me, day));
       (await db.run("UPDATE water SET ml = LEAST(10000, GREATEST(0, ml + ?)) WHERE user_id = ? AND day = ?", body.deltaMl, me, day));
     }));
-    res.json({ day, waterMl: (await db.one<{ ml: number }>("SELECT ml FROM water WHERE user_id = ? AND day = ?", me, day))?.ml ?? 0 });
+    res.json({
+      day,
+      waterMl: (await db.one<{ ml: number }>("SELECT ml FROM water WHERE user_id = ? AND day = ?", me, day))?.ml ?? 0,
+      rewards: body.deltaMl > 0 ? await rewardsFor(req, me, day) : undefined
+    });
   });
 
   r.get("/weights", async (req, res) => {
@@ -205,7 +213,7 @@ export function diaryRoutes({ db, auth, productFetcher }: Ctx) {
       newId(), me, day, body.kg, nowIso()
     ));
     (await db.run("UPDATE users SET weight_kg = ? WHERE id = ? AND CAST(? AS TEXT) >= COALESCE((SELECT MAX(day) FROM weights WHERE user_id = ?), '')", body.kg, me, day, me));
-    res.status(201).json({ day, kg: body.kg });
+    res.status(201).json({ day, kg: body.kg, rewards: await rewardsFor(req, me, day) });
   });
 
   r.post("/activities", async (req, res) => {
@@ -225,7 +233,10 @@ export function diaryRoutes({ db, auth, productFetcher }: Ctx) {
       "INSERT INTO activities (id, user_id, day, kind, title, minutes, calories, steps, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
       id, me.id, body.day ?? localNow(req).day, body.kind, title, body.minutes, calories, body.steps, nowIso()
     ));
-    res.status(201).json({ activity: { id, kind: body.kind, title, minutes: body.minutes, calories, steps: body.steps } });
+    res.status(201).json({
+      activity: { id, kind: body.kind, title, minutes: body.minutes, calories, steps: body.steps },
+      rewards: await rewardsFor(req, me.id, body.day ?? localNow(req).day)
+    });
   });
 
   // The phone reports its running total for a day, so replace the entry instead of adding another.
@@ -246,7 +257,7 @@ export function diaryRoutes({ db, auth, productFetcher }: Ctx) {
       );
       return total;
     });
-    res.json({ day: body.day, steps });
+    res.json({ day: body.day, steps, rewards: await rewardsFor(req, me.id, body.day) });
   });
 
   // The last few different workouts, so repeating one takes a single tap.

@@ -95,11 +95,13 @@ describe("phone step sync", () => {
     assert.equal(diary.activities.length, 1);
     assert.equal(diary.streak.activeToday, false);
 
-    // Steps typed in by hand are kept alongside and do count.
+    // Steps typed in by hand are kept alongside. Steps never keep the meal streak alive; a meal does.
     await call("POST", "/activities", { token, body: { day: TODAY, kind: "steps", steps: 500 } });
     const after = (await call("GET", `/diary/${TODAY}`, { token })).body;
     assert.equal(after.steps, 3900);
-    assert.equal(after.streak.activeToday, true);
+    assert.equal(after.streak.activeToday, false);
+    await call("POST", "/meals", { token, body: { day: TODAY, mealType: "lunch", title: "Dal", totals: { calories: 300, protein: 12, carbs: 40, fat: 8 }, source: "manual" } });
+    assert.equal((await call("GET", `/diary/${TODAY}`, { token })).body.streak.activeToday, true);
     assert.equal((await call("PUT", "/activities/phone-steps", { body: { day: TODAY, steps: 10 } })).status, 401);
   });
 });
@@ -187,6 +189,92 @@ describe("report and block", () => {
     assert.equal((await call("GET", "/blocks", { token: safeana.token })).body.users.length, 0);
     // Unblocking does not bring the friendship back.
     assert.equal((await call("GET", `/users/${safeeli.name}`, { token: safeana.token })).body.relation, "none");
+  });
+});
+
+describe("game", () => {
+  const onDay = (day: string) => ({ "x-local-datetime": `${day}T12:00` });
+  /** Logs a meal for `day`, as the app would on `today` (the phone's date). */
+  const meal = (token: string, day: string, title = "Dal", today = day) =>
+    call("POST", "/meals", { token, headers: onDay(today), body: { day, mealType: "lunch", title, totals: { calories: 300, protein: 12, carbs: 40, fat: 8 }, source: "manual" } });
+  const game = async (token: string, day: string) => (await call("GET", "/game", { token, headers: onDay(day) })).body;
+
+  it("a freeze covers one missed day, then the streak ends when freezes run out", async () => {
+    const { token } = await signup("gamer1");
+    await call("GET", "/me", { token, headers: onDay("2026-12-01") }); // first look: nothing to settle yet
+    await meal(token, "2026-12-01");
+    await call("GET", "/me", { token, headers: onDay("2026-12-02") });
+    await meal(token, "2026-12-02");
+
+    // 3 December is missed. On the 4th the one freeze everyone starts with covers it.
+    const me4 = await call("GET", "/me", { token, headers: onDay("2026-12-04") });
+    assert.equal(me4.body.streak.current, 2 + 1, "the frozen day keeps the run going");
+    let g = await game(token, "2026-12-04");
+    assert.equal(g.streak.freezes, 0);
+    assert.deepEqual(g.freezeHistory.map((f: Json) => f.day), ["2026-12-03"]);
+    await meal(token, "2026-12-04");
+    assert.equal((await game(token, "2026-12-04")).streak.current, 4);
+
+    // 5 December is missed and nothing is left to cover it.
+    await call("GET", "/me", { token, headers: onDay("2026-12-06") });
+    g = await game(token, "2026-12-06");
+    assert.equal(g.streak.current, 0);
+    const types = (await call("GET", "/notifications", { token })).body.notifications.map((n: Json) => n.type);
+    assert.ok(types.includes("streak_freeze"));
+    assert.ok(types.includes("streak_lost"));
+  });
+
+  it("pays XP once per meal and goal, and rewards a perfect day", async () => {
+    const { token } = await signup("gamer2");
+    const day = "2026-12-10";
+    await call("GET", "/me", { token, headers: onDay(day) });
+
+    const first = (await meal(token, day, "Breakfast")).body.rewards;
+    assert.equal(first.xp, 10);
+    assert.deepEqual(first.badges.map((b: Json) => b.id), ["first_meal"]);
+    await meal(token, day, "Lunch");
+    const third = (await meal(token, day, "Dinner")).body.rewards;
+    assert.equal(third.xp, 10 + 15, "the third meal also completes the meals goal");
+
+    // Water and movement finish the day.
+    for (let i = 0; i < 2; i++) await call("POST", "/water", { token, headers: onDay(day), body: { deltaMl: 1500, day } });
+    const moved = await call("PUT", "/activities/phone-steps", { token, headers: onDay(day), body: { day, steps: 9000 } });
+    const labels = moved.body.rewards.items.map((i: Json) => i.label);
+    assert.ok(labels.includes("Movement goal") && labels.includes("Perfect day"), JSON.stringify(labels));
+
+    // Asking again pays nothing more.
+    assert.equal((await call("PUT", "/activities/phone-steps", { token, headers: onDay(day), body: { day, steps: 9500 } })).body.rewards, undefined);
+
+    const g = await game(token, day);
+    assert.equal(g.xp.total, 10 * 3 + 15 + 15 + 15 + 25); // three meals, three goals, the perfect-day bonus
+    assert.equal(g.goals.perfect, true);
+    assert.ok(g.badges.find((b: Json) => b.id === "perfect_1").earned);
+    assert.equal(g.xp.level, 2, "100 XP: level 2 starts at 50 XP, level 3 at 200");
+  });
+
+  it("only today and yesterday earn, and freezes can be bought with XP", async () => {
+    const { token } = await signup("gamer3");
+    await call("GET", "/me", { token, headers: onDay("2026-12-20") });
+    const old = await meal(token, "2026-12-10", "Old meal", "2026-12-20"); // ten days back: too long ago to earn
+    assert.equal(old.body.rewards, undefined);
+
+    // Everyone starts with one freeze and can hold two, but a freeze costs XP that is not there yet.
+    assert.equal((await call("POST", "/game/freeze", { token, headers: onDay("2026-12-20") })).status, 402);
+    // Yesterday and today still earn. A perfect day is worth about 100 XP, so two of them pay for a freeze.
+    for (const day of ["2026-12-19", "2026-12-20"]) {
+      for (let i = 0; i < 3; i++) await meal(token, day, `Meal ${i}`, "2026-12-20");
+      await call("PUT", "/activities/phone-steps", { token, headers: onDay("2026-12-20"), body: { day, steps: 9000 } });
+      await call("POST", "/water", { token, headers: onDay("2026-12-20"), body: { deltaMl: 2000, day } });
+      await call("POST", "/water", { token, headers: onDay("2026-12-20"), body: { deltaMl: 1000, day } });
+    }
+    const before = await game(token, "2026-12-20");
+    assert.ok(before.xp.balance >= 150, `balance ${before.xp.balance}`);
+    const bought = await call("POST", "/game/freeze", { token, headers: onDay("2026-12-20") });
+    assert.equal(bought.status, 201);
+    assert.equal(bought.body.streak.freezes, 2);
+    assert.equal(bought.body.xp.balance, before.xp.balance - 150);
+    assert.equal(bought.body.xp.total, before.xp.total, "spending does not lower the level");
+    assert.equal((await call("POST", "/game/freeze", { token, headers: onDay("2026-12-20") })).status, 409);
   });
 });
 

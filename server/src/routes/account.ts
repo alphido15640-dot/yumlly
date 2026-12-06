@@ -4,6 +4,7 @@ import { hashPassword, uid, verifyPassword } from "../auth.js";
 import { computePlan, type PlanInput } from "../nutrition.js";
 import { EXPO_TOKEN_RE, isTimeZone } from "../push.js";
 import { decodeImage, getUser, saveImage, toMe, type UserRow } from "../services.js";
+import { settle } from "../gamification.js";
 import { personalStreak } from "../streaks.js";
 import { HttpError, localNow, newId, nowIso, parseBody, pickAvatarColor } from "../util.js";
 import type { Ctx } from "./context.js";
@@ -82,7 +83,7 @@ function profileColumns(profile: ProfileInput, today: string) {
   };
 }
 
-export function accountRoutes({ db, auth }: Ctx) {
+export function accountRoutes({ db, auth, notifier }: Ctx) {
   const r = Router();
 
   // Public: lets onboarding show the personalised plan before the account exists.
@@ -124,8 +125,11 @@ export function accountRoutes({ db, auth }: Ctx) {
     // The app sends its IANA time zone so evening streak reminders arrive at the user's 8 pm.
     const tz = req.header("x-timezone");
     if (isTimeZone(tz)) (await db.run("UPDATE users SET timezone = ? WHERE id = ? AND COALESCE(timezone, '') != ?", tz, uid(req), tz));
+    const today = localNow(req).day;
+    // Opening the app is when a missed day is dealt with (a freeze is used, or the streak ends).
+    await settle(db, notifier, uid(req), today);
     const me = (await getUser(db, uid(req)));
-    res.json({ user: toMe(me), streak: (await personalStreak(db, me.id, localNow(req).day)) });
+    res.json({ user: toMe(me), streak: (await personalStreak(db, me.id, today)) });
   });
 
   r.patch("/me", auth.requireAuth, async (req, res) => {

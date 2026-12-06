@@ -74,7 +74,9 @@ const CATEGORY_BY_TYPE: Record<string, PushCategory> = {
   friend_request: "social",
   friend_accepted: "social",
   nudge: "nudges",
-  streak: "streaks"
+  streak: "streaks",
+  streak_freeze: "streaks",
+  streak_lost: "streaks"
 };
 
 const PREF_COLUMN: Record<PushCategory, "notify_social" | "notify_nudges" | "notify_streaks"> = {

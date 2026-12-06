@@ -14,6 +14,7 @@ import {
   type MealRow,
   type UserRow
 } from "../services.js";
+import { awardProgress, weeklyXp, worthShowing } from "../gamification.js";
 import { blockedWith, isBlockedEitherWay, notHidden } from "../safety.js";
 import { duoStreak, personalStreak, type StreakInfo } from "../streaks.js";
 import { addDays, HttpError, json, localNow, newId, nowIso, parseBody } from "../util.js";
@@ -297,7 +298,7 @@ export function socialRoutes({ db, auth, notifier }: Ctx) {
       id, me, body.kind, imageUrl, body.caption, body.mealId, JSON.stringify(stats), body.toFeed, body.toStory, now.day, expiresAt, createdAt
     ));
     const snap = (await db.one<SnapRow>("SELECT * FROM snaps WHERE id = ?", id))!;
-    res.status(201).json({ snap: (await snapDto(db, snap, me, streakCache(db, now.day))) });
+    res.status(201).json({ snap: (await snapDto(db, snap, me, streakCache(db, now.day))), rewards: worthShowing(await awardProgress(db, me, now.day, now.day)) });
   });
 
   r.get("/feed", async (req, res) => {
@@ -443,8 +444,8 @@ export function socialRoutes({ db, auth, notifier }: Ctx) {
         const meals = (await db.one<{ n: number }>("SELECT COUNT(*) n FROM meals WHERE user_id = ? AND day >= ?", id, weekStart))?.n ?? 0;
         const snaps = (await db.one<{ n: number }>("SELECT COUNT(*) n FROM snaps WHERE user_id = ? AND day >= ?", id, weekStart))?.n ?? 0;
         const activeMinutes = (await db.one<{ n: number | null }>("SELECT SUM(minutes) n FROM activities WHERE user_id = ? AND day >= ?", id, weekStart))?.n ?? 0;
-        // Weekly points: consistency beats volume.
-        const points = streak.current * 10 + meals * 3 + snaps * 5 + Math.round(activeMinutes / 10);
+        // Weekly points are the XP earned this week: logging meals and finishing daily goals is what scores.
+        const points = await weeklyXp(db, id, weekStart);
         return { user: toPublicUser(u), isMe: id === me, streak: streak.current, longest: streak.longest, meals, snaps, activeMinutes, points };
       })))
       .sort((a, b) => b.points - a.points)

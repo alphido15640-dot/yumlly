@@ -86,7 +86,7 @@ function Leaderboard() {
   const board = data?.board ?? [];
   return (
     <View>
-      <Text style={[font.small, { marginBottom: 8 }]}>Points reward consistency: streak days, meals logged, posts shared and active minutes.</Text>
+      <Text style={[font.small, { marginBottom: 8 }]}>The week's ranking is XP: log meals, hit your water and movement goals, and keep your streak.</Text>
       {board.map((r, i) => (
         <View key={r.user.id}>
           {i > 0 && <Divider />}
@@ -99,7 +99,9 @@ function Leaderboard() {
                 {r.streak}-day streak · {r.meals} meals · {r.activeMinutes} min active
               </Text>
             </View>
-            <Text style={[font.number, { fontSize: 17 }]}>{r.points}</Text>
+            <Text style={[font.number, { fontSize: 17 }]}>
+              {r.points.toLocaleString()} <Text style={font.small}>XP</Text>
+            </Text>
           </View>
         </View>
       ))}

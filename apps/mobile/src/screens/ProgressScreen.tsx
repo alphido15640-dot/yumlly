@@ -43,6 +43,7 @@ export function ProgressScreen() {
 
       <SectionTitle title="Consistency" />
       {streak.data ? (
+        <>
         <Card>
           <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
             <View style={{ flex: 1 }}>
@@ -66,8 +67,17 @@ export function ProgressScreen() {
             </Text>
           </View>
           <StreakGrid days={streak.data.calendar} />
-          <Text style={[font.small, { marginTop: 8 }]}>Last 5 weeks · filled days have a log</Text>
+          <Text style={[font.small, { marginTop: 8 }]}>Last 5 weeks · filled days have a meal, a snowflake means a freeze covered the day</Text>
         </Card>
+        <Card onPress={() => nav.push({ name: "game" })} style={{ marginTop: 12, flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Ionicons name="ribbon-outline" size={20} color={colors.ink} />
+          <View style={{ flex: 1 }}>
+            <Text style={font.h3}>Level, badges and freezes</Text>
+            <Text style={font.small}>See your streak tiers and what you have earned</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={colors.faint} />
+        </Card>
+        </>
       ) : (
         <Loading />
       )}
@@ -121,7 +131,7 @@ const GAP = 6;
  * Seven squares to a row. Sizes come from the measured width: percentage widths with an aspect
  * ratio take up space on Android but can fail to paint.
  */
-function StreakGrid({ days }: { days: Array<{ day: string; active: boolean }> }) {
+function StreakGrid({ days }: { days: Array<{ day: string; active: boolean; frozen: boolean }> }) {
   const [width, setWidth] = useState(0);
   const size = Math.floor((width - GAP * 6) / 7);
   const weeks = Array.from({ length: Math.ceil(days.length / 7) }, (_, i) => days.slice(i * 7, i * 7 + 7));
@@ -133,10 +143,12 @@ function StreakGrid({ days }: { days: Array<{ day: string; active: boolean }> })
             {week.map((c) => (
               <View
                 key={c.day}
-                style={[styles.calCell, { width: size, height: size }, c.active && styles.calCellActive]}
+                style={[styles.calCell, { width: size, height: size }, c.active && styles.calCellActive, c.frozen && styles.calCellFrozen]}
                 accessible
-                accessibilityLabel={`${c.day} ${c.active ? "logged" : "not logged"}`}
-              />
+                accessibilityLabel={`${c.day} ${c.active ? "meal logged" : c.frozen ? "covered by a streak freeze" : "no meal logged"}`}
+              >
+                {c.frozen && <Ionicons name="snow" size={Math.max(10, size * 0.5)} color={colors.ink} />}
+              </View>
             ))}
           </View>
         ))}
@@ -251,8 +263,9 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 14, paddingTop: 12 },
   calendar: { gap: GAP, marginTop: 20 },
   calRow: { flexDirection: "row", gap: GAP },
-  calCell: { borderRadius: 6, backgroundColor: colors.surface2 },
+  calCell: { borderRadius: 6, backgroundColor: colors.surface2, alignItems: "center", justifyContent: "center" },
   calCellActive: { backgroundColor: colors.ink },
+  calCellFrozen: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.ink },
   bars: { flexDirection: "row", alignItems: "flex-end" },
   goalLine: { position: "absolute", left: 0, right: 0, borderTopWidth: 1, borderStyle: "dashed", borderColor: colors.faint },
   insight: { flexDirection: "row", gap: 12, alignItems: "flex-start", paddingVertical: 12 }

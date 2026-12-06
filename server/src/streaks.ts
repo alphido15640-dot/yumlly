@@ -40,21 +40,21 @@ const LOOKBACK_DAYS = 400;
 /** Title of the diary entry the phone's step counter keeps up to date. */
 export const PHONE_STEPS_TITLE = "Phone steps";
 
-/**
- * Days on which the user logged anything: a meal, a workout, a weigh-in or a snap.
- * Automatically synced steps don't count, or merely opening the app would keep a streak alive.
- */
-export async function activeDays(db: Db, userId: string, today: string): Promise<string[]> {
-  const since = addDays(today, -LOOKBACK_DAYS);
-  return (await db
-    .all<{ day: string }>(
-      `SELECT day FROM meals WHERE user_id = ? AND day >= ?
-       UNION SELECT day FROM activities WHERE user_id = ? AND day >= ? AND title <> '${PHONE_STEPS_TITLE}'
-       UNION SELECT day FROM weights WHERE user_id = ? AND day >= ?
-       UNION SELECT day FROM snaps WHERE user_id = ? AND day >= ?`,
-      userId, since, userId, since, userId, since, userId, since
-    ))
+/** Days on which the user logged at least one meal. Logging food is what the streak is about. */
+export async function mealDays(db: Db, userId: string, today: string): Promise<string[]> {
+  return (await db.all<{ day: string }>("SELECT DISTINCT day FROM meals WHERE user_id = ? AND day >= ?", userId, addDays(today, -LOOKBACK_DAYS)))
     .map((r) => r.day);
+}
+
+/** Days on which a streak freeze covered a missed day. */
+export async function frozenDays(db: Db, userId: string, today: string): Promise<string[]> {
+  return (await db.all<{ day: string }>("SELECT day FROM streak_freezes WHERE user_id = ? AND day >= ?", userId, addDays(today, -LOOKBACK_DAYS)))
+    .map((r) => r.day);
+}
+
+/** Days that keep the streak going: a day with a logged meal, or one a freeze covered. */
+export async function activeDays(db: Db, userId: string, today: string): Promise<string[]> {
+  return [...new Set([...(await mealDays(db, userId, today)), ...(await frozenDays(db, userId, today))])];
 }
 
 export async function snapDays(db: Db, userId: string, today: string): Promise<string[]> {

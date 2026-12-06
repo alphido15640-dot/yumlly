@@ -228,7 +228,33 @@ export type WeekInsights = {
   insights: Array<{ icon: string; text: string; tone: "good" | "tip" | "info" }>;
 };
 
-export type StreakCalendar = { streak: Streak; goal: number; calendar: Array<{ day: string; active: boolean }>; totalActiveDays: number };
+export type StreakCalendar = { streak: Streak; goal: number; calendar: Array<{ day: string; active: boolean; frozen: boolean }>; totalActiveDays: number };
+
+/** What the server says someone just earned. Arrives alongside a saved meal, glass of water and so on. */
+export type Rewards = {
+  xp: number;
+  items: Array<{ label: string; xp: number }>;
+  level: number | null;
+  badges: Array<{ id: string; name: string }>;
+  milestone: { days: number; tier: string | null } | null;
+  freezeEarned: boolean;
+};
+
+export type Game = {
+  xp: { total: number; level: number; levelFloor: number; nextLevelAt: number; balance: number; week: number; today: number };
+  streak: Streak & {
+    tier: string | null;
+    tierIndex: number;
+    nextTier: { at: number; name: string } | null;
+    freezes: number;
+    maxFreezes: number;
+    freezeCost: number;
+  };
+  goals: { day: string; perfect: boolean; items: Array<{ id: "meals" | "water" | "move"; label: string; detail: string; progress: number; done: boolean; xp: number }> };
+  badges: Array<{ id: string; name: string; description: string; icon: string; target: number; value: number; earned: boolean; earnedAt: string | null }>;
+  freezeHistory: Array<{ day: string; createdAt: string }>;
+  tiers: Array<{ at: number; name: string }>;
+};
 
 export type UserPage = {
   user: PublicUser;

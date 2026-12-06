@@ -34,6 +34,10 @@ export type UserRow = {
   notify_nudges: number;
   notify_streaks: number;
   last_streak_reminder_day: string | null;
+  /** Streak freezes in stock. */
+  freezes: number;
+  /** The last day whose missed meals have been dealt with. */
+  settled_through: string | null;
 };
 
 export type PublicUser = {

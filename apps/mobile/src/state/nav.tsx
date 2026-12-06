@@ -29,6 +29,7 @@ export type Route =
   | { name: "activity"; params: { day: string } }
   | { name: "scanner"; params: { mealType?: MealType; day?: string } }
   | { name: "product"; params: { code: string; mealType?: MealType; day?: string } }
+  | { name: "game" }
   | { name: "settings" };
 
 type NavState = {

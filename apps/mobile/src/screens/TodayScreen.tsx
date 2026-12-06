@@ -4,6 +4,7 @@ import { Image, Modal, Pressable, RefreshControl, StyleSheet, Text, View } from 
 import { api, mediaUrl } from "../api/client";
 import type { Diary, Meal, MealType } from "../api/types";
 import { DayPicker, oldestDay } from "../components/DayPicker";
+import { GameCard } from "../components/GameCard";
 import { LogoBadge } from "../components/Logo";
 import { PushPrompt } from "../components/PushPrompt";
 import { WORKOUT_KINDS } from "./ActivityScreen";
@@ -23,6 +24,7 @@ export function TodayScreen() {
   const [day, setDay] = useState(todayStr());
   const { data, error, loading, reload, setData } = useApi(() => api.diary(day), [day]);
   const unread = useApi(() => api.notifications(), []);
+  const game = useApi(() => api.game(), []);
   const [addFor, setAddFor] = useState<MealType | null>(null);
   const [openMeal, setOpenMeal] = useState<Meal | null>(null);
   const isToday = day === todayStr();
@@ -59,6 +61,7 @@ export function TodayScreen() {
           refreshing={false}
           onRefresh={() => {
             void stepCounter.sync();
+            game.reload();
             reload();
           }}
         />
@@ -86,10 +89,12 @@ export function TodayScreen() {
 
       <PushPrompt />
 
+      {game.data && isToday && <GameCard game={game.data} onPress={() => nav.push({ name: "game" })} />}
+
       {streak?.atRisk && isToday && (
         <Pressable onPress={() => nav.setTab("snap")} style={styles.notice} accessibilityRole="button">
           <Ionicons name="hourglass-outline" size={18} color={colors.ink} />
-          <Text style={[font.body, { flex: 1, color: colors.ink }]}>Log something today to keep your {streak.current}-day streak.</Text>
+          <Text style={[font.body, { flex: 1, color: colors.ink }]}>Log a meal today to keep your {streak.current}-day streak.</Text>
           <Ionicons name="chevron-forward" size={16} color={colors.muted} />
         </Pressable>
       )}

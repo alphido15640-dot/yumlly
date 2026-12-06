@@ -14,7 +14,9 @@ const ICON: Record<string, IconName> = {
   comment: "chatbubble-outline",
   friend_request: "person-add-outline",
   friend_accepted: "people-outline",
-  streak: "flame-outline"
+  streak: "flame-outline",
+  streak_freeze: "snow-outline",
+  streak_lost: "leaf-outline"
 };
 
 export function NotificationsScreen() {

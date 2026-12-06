@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { uid } from "../auth.js";
 import { getUser, type MealRow } from "../services.js";
-import { activeDays, streakFromDays } from "../streaks.js";
+import { activeDays, frozenDays, mealDays, streakFromDays } from "../streaks.js";
 import { addDays, HttpError, isDay, json, localNow } from "../util.js";
 import type { Ctx } from "./context.js";
 
@@ -29,12 +29,14 @@ export function insightRoutes({ db, auth }: Ctx) {
     const me = (await getUser(db, uid(req)));
     const today = localNow(req).day;
     const days = (await activeDays(db, me.id, today));
-    const set = new Set(days);
+    const meals = new Set(await mealDays(db, me.id, today));
+    const frozen = new Set(await frozenDays(db, me.id, today));
     const calendar = Array.from({ length: 35 }, (_, i) => {
       const day = addDays(today, i - 34);
-      return { day, active: set.has(day) };
+      // A day with a meal is logged; a day only a freeze covered is frozen.
+      return { day, active: meals.has(day), frozen: !meals.has(day) && frozen.has(day) };
     });
-    res.json({ streak: streakFromDays(days, today), goal: me.streak_goal ?? 14, calendar, totalActiveDays: set.size });
+    res.json({ streak: streakFromDays(days, today), goal: me.streak_goal ?? 14, calendar, totalActiveDays: meals.size });
   });
 
   r.get("/insights/week", async (req, res) => {
