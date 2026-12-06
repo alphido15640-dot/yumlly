@@ -3,10 +3,10 @@ import * as ImagePicker from "expo-image-picker";
 
 export type PickedImage = { uri: string; base64: string };
 
-/** Shrink to max 1280 px wide JPEG so uploads and AI calls stay fast. */
+/** Shrink to max 1024 px wide JPEG: still plenty to recognise food, and much faster to upload and analyse. */
 export async function compress(uri: string): Promise<PickedImage> {
-  const result = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1280 } }], {
-    compress: 0.7,
+  const result = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1024 } }], {
+    compress: 0.65,
     format: ImageManipulator.SaveFormat.JPEG,
     base64: true
   });

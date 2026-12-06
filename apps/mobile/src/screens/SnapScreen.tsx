@@ -51,7 +51,7 @@ export function SnapScreen({ initialMode = "food", asRoute, mealType, day }: { i
 
   function handleImage(img: PickedImage) {
     if (mode === "food") {
-      nav.push({ name: "analysis", params: { imageUri: img.uri, imageBase64: img.base64, mealType: slot, day: logDay } });
+      nav.push({ name: "analysis", params: { imageUri: img.uri, imageBase64: img.base64, mealType: slot, day: logDay, review: true } });
     } else {
       nav.push({ name: "share", params: { kind: mode as SnapKind, imageUri: img.uri, imageBase64: img.base64 } });
     }

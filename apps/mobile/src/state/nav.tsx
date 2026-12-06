@@ -7,7 +7,7 @@ import { colors, radius } from "../theme";
 export type Tab = "today" | "feed" | "snap" | "friends" | "me";
 
 export type Route =
-  | { name: "analysis"; params: { imageUri?: string; imageBase64?: string; note?: string; mealType?: MealType; day?: string } }
+  | { name: "analysis"; params: { imageUri?: string; imageBase64?: string; note?: string; mealType?: MealType; day?: string; review?: boolean } }
   | { name: "addFood"; params: { mealType: MealType; day: string } }
   | { name: "story"; params: { groups: StoryGroup[]; startIndex: number } }
   | { name: "comments"; params: { snapId: string } }

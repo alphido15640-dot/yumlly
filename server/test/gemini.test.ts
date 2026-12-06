@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { analyzeWithGemini, setGeminiRelay } from "../src/ai/gemini.js";
+import { beforeEach, describe, it } from "node:test";
+import { analyzeWithGemini, resetGeminiState, setGeminiRelay } from "../src/ai/gemini.js";
 import { analyzeWithDemo } from "../src/ai/demo.js";
 import { emptyTotals } from "../src/nutrition.js";
 
@@ -12,7 +12,11 @@ const input = {
 const expected = analyzeWithDemo(input);
 const reply = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
 
+const okReply = () => new Response(JSON.stringify({ steps: [{ type: "model_output", content: [{ type: "text", text: JSON.stringify(expected) }] }] }), { status: 200 });
+
 describe("gemini provider", () => {
+  beforeEach(() => resetGeminiState());
+
   it("sends the photo and schema, and reads the model output", async () => {
     let sent: any;
     const fake = (async (_url: string, init: RequestInit) => {
@@ -40,6 +44,42 @@ describe("gemini provider", () => {
     assert.deepEqual(await analyzeWithGemini(input, fake, { retryDelayMs: 0 }), expected);
     assert.equal(tried.length, 3);
     assert.equal(new Set(tried).size, 3);
+  });
+
+  it("races the next model when the first is slow, and the faster one wins", async () => {
+    const tried: string[] = [];
+    const fake = (async (_url: string, init: RequestInit) => {
+      const model = JSON.parse(String(init.body)).model as string;
+      tried.push(model);
+      if (tried.length === 1) {
+        // the first model never answers until it is cancelled
+        return new Promise<Response>((_, reject) => init.signal!.addEventListener("abort", () => reject(new Error("aborted"))));
+      }
+      return okReply();
+    }) as unknown as typeof fetch;
+    assert.deepEqual(await analyzeWithGemini(input, fake, { retryDelayMs: 0, hedgeMs: 20 }), expected);
+    assert.equal(tried.length, 2);
+  });
+
+  it("remembers an overloaded or limited model and skips it next time", async () => {
+    const tried: string[] = [];
+    const fake = (async (_url: string, init: RequestInit) => {
+      const model = JSON.parse(String(init.body)).model as string;
+      tried.push(model);
+      return tried.length === 1 ? new Response(JSON.stringify({ error: { message: "Please retry in 20s" } }), { status: 429 }) : okReply();
+    }) as unknown as typeof fetch;
+    await analyzeWithGemini(input, fake, { retryDelayMs: 0 });
+    const first = tried[0];
+    tried.length = 0;
+    await analyzeWithGemini(input, fake, { retryDelayMs: 0 });
+    assert.notEqual(tried[0], first, "the model that was just rate limited is not tried first again");
+  });
+
+  it("gives a busy model another go in a later round", async () => {
+    let calls = 0;
+    const fake = (async () => (++calls <= 4 ? new Response("{}", { status: 503 }) : okReply())) as unknown as typeof fetch;
+    assert.deepEqual(await analyzeWithGemini(input, fake, { retryDelayMs: 0 }), expected);
+    assert.equal(calls, 5);
   });
 
   it("stops at once on a rejected key", async () => {

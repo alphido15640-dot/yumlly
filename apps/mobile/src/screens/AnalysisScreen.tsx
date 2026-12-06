@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../api/client";
 import type { Analysis, MealType, Totals } from "../api/types";
 import { Button, Card, Chip, Divider, ErrorBox, FadeIn, IconButton, Ring, Segmented } from "../components/ui";
+import { todayStr } from "../lib/date";
 import { useNav } from "../state/nav";
 import { useSession } from "../state/session";
 import { colors, font, radius } from "../theme";
@@ -12,12 +13,19 @@ import { colors, font, radius } from "../theme";
 const STEPS = ["Identifying foods", "Estimating portions", "Calculating nutrition", "Preparing guidance"];
 const PORTIONS = [0.5, 1, 1.5, 2];
 
-export function AnalysisScreen({ params }: { params: { imageUri?: string; imageBase64?: string; note?: string; mealType?: MealType; day?: string } }) {
+/** One-tap words for what a photo cannot show, so describing a dish rarely means typing. */
+const NOTE_HINTS = ["Veg", "Non-veg", "Paneer", "Chicken", "Egg", "Fried", "Steamed", "Homemade", "Restaurant", "Shared"];
+
+export function AnalysisScreen({ params }: { params: { imageUri?: string; imageBase64?: string; note?: string; mealType?: MealType; day?: string; review?: boolean } }) {
   const nav = useNav();
   const { bump } = useSession();
   const [result, setResult] = useState<{ analysis: Analysis; imageUrl: string | null; provider: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // A photo first waits for an optional description; typed descriptions start straight away.
+  const [started, setStarted] = useState(!(params.imageBase64 && params.review));
+  const [draft, setDraft] = useState(params.note ?? "");
+  const [note, setNote] = useState(params.note);
   const [mult, setMult] = useState<number[]>([]);
   const [removed, setRemoved] = useState<Set<number>>(new Set());
   const [title, setTitle] = useState("");
@@ -25,11 +33,12 @@ export function AnalysisScreen({ params }: { params: { imageUri?: string; imageB
   const [saving, setSaving] = useState<null | "log" | "share">(null);
 
   useEffect(() => {
+    if (!started) return;
     let alive = true;
     setError(null);
     setResult(null);
     api
-      .analyze({ image: params.imageBase64, note: params.note, mealType: params.mealType })
+      .analyze({ image: params.imageBase64, note, mealType: params.mealType })
       .then((r) => {
         if (!alive) return;
         setResult(r);
@@ -42,7 +51,39 @@ export function AnalysisScreen({ params }: { params: { imageUri?: string; imageB
     return () => {
       alive = false;
     };
-  }, [attempt, params.imageBase64, params.note, params.mealType]);
+  }, [started, attempt, params.imageBase64, note, params.mealType]);
+
+  const addHint = (word: string) => setDraft((d) => (d.toLowerCase().includes(word.toLowerCase()) ? d : d.trim() ? `${d.trim()}, ${word.toLowerCase()}` : word));
+
+  /** Run the analysis (again) with what the user typed. */
+  function analyzeWith(text: string) {
+    const clean = text.trim();
+    setNote(clean || undefined);
+    setStarted(true);
+    setAttempt((n) => n + 1);
+  }
+
+  const describe = (cta: string, hint: string) => (
+    <View style={{ gap: 12 }}>
+      <Text style={font.small}>{hint}</Text>
+      <TextInput
+        value={draft}
+        onChangeText={setDraft}
+        placeholder="e.g. paneer momos, 8 pieces"
+        placeholderTextColor={colors.muted}
+        multiline
+        maxLength={300}
+        style={styles.noteInput}
+        accessibilityLabel="Describe the food"
+      />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {NOTE_HINTS.map((w) => (
+          <Chip key={w} label={w} onPress={() => addHint(w)} />
+        ))}
+      </View>
+      <Button title={cta} icon="sparkles" onPress={() => analyzeWith(draft)} />
+    </View>
+  );
 
   const a = result?.analysis;
   const items = useMemo(
@@ -120,10 +161,26 @@ export function AnalysisScreen({ params }: { params: { imageUri?: string; imageB
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 140 }}>
         <View style={{ width: "100%", maxWidth: 560, alignSelf: "center" }}>
-          <Hero imageUri={params.imageUri} note={params.note} scanning={!result && !error} />
+          <Hero imageUri={params.imageUri} note={note} scanning={started && !result && !error} />
 
-          {!result && !error && <Scanning />}
-          {error && <View style={{ marginTop: 16 }}><ErrorBox message={error} onRetry={() => setAttempt((n) => n + 1)} /></View>}
+          {!started && <View style={{ marginTop: 16 }}>{describe("Analyze", "Add a few words if the photo can't tell (veg or non-veg, filling, how many). You can skip this.")}</View>}
+          {started && !!params.imageUri && !!note && (
+            <Text style={[font.small, { marginTop: 10 }]} numberOfLines={2}>
+              Your note: {note}
+            </Text>
+          )}
+          {started && !result && !error && <Scanning />}
+          {error && (
+            <View style={{ marginTop: 16, gap: 10 }}>
+              <ErrorBox message={error} onRetry={() => setAttempt((n) => n + 1)} />
+              <Button
+                title="Search the food instead"
+                variant="secondary"
+                icon="search"
+                onPress={() => nav.replace({ name: "addFood", params: { mealType: params.mealType ?? mealType, day: params.day ?? todayStr() } })}
+              />
+            </View>
+          )}
 
           {a && !a.isFood && (
             <Card style={{ marginTop: 16, gap: 10 }}>
@@ -239,6 +296,9 @@ export function AnalysisScreen({ params }: { params: { imageUri?: string; imageB
                 ]}
               />
               <Text style={[font.small, { marginTop: 16, textAlign: "center" }]}>Nutrition from photos is an estimate. Adjust portions above if needed.</Text>
+
+              <Text style={[font.label, { marginTop: 24, marginBottom: 10 }]}>Not quite right?</Text>
+              <Card>{describe("Analyze again", "Tell us what it is, for example the filling or how many pieces, and we'll work it out again.")}</Card>
             </FadeIn>
           )}
         </View>
@@ -314,6 +374,7 @@ const styles = StyleSheet.create({
   hero: { height: 240, borderRadius: radius.xl, overflow: "hidden", backgroundColor: colors.surface },
   noteHero: { height: undefined, padding: 22, minHeight: 120 },
   scanLine: { position: "absolute", left: 0, right: 0, height: 2, backgroundColor: "rgba(255,255,255,0.9)" },
+  noteInput: { minHeight: 76, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, borderRadius: radius.md, padding: 12, fontSize: 16, color: colors.ink, textAlignVertical: "top" },
   title: { fontSize: 24, fontWeight: "600", letterSpacing: -0.5, color: colors.ink, padding: 0 },
   insights: { marginTop: 16, backgroundColor: colors.surface, borderRadius: radius.lg, padding: 16 },
   dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.ink, marginTop: 9 },

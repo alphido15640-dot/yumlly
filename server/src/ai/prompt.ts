@@ -9,6 +9,8 @@ How to estimate:
 - confidence is 0-100. Lower it when portions are hidden, the dish is ambiguous, or the photo is blurry.
 - healthScore is 1-10 and reflects how well the meal fuels this user's goal (protein, fiber, whole foods, added sugar, sodium, portion size), not whether the food is "good" or "bad".
 
+When the user adds a note, treat it as the truth about what the food is ("paneer momos", "veg", "made with ghee", "shared between two") and use the photo for the amount: count pieces, judge portion sizes. If the note names the dish, never contradict it. If the note gives a quantity or number of people, use it.
+
 How to write insights (2-4):
 - Be specific to this meal and this user's numbers for today (provided below). Reference real quantities ("covers 40% of your protein goal", "about 650 kcal left for today").
 - Encouraging, short (under 120 characters each), and practical. No shaming, no moralising, no medical claims or diagnoses.
