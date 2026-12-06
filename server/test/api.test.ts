@@ -91,6 +91,7 @@ describe("api flow", () => {
 
   it("is healthy and computes onboarding plans without an account", async () => {
     assert.equal((await call("GET", "/health")).body.aiProvider, "demo");
+    assert.deepEqual((await call("GET", "/health/db")).body, { ok: true, database: true });
     const plan = await call("POST", "/plan", { body: profile });
     assert.equal(plan.status, 200);
     assert.ok(plan.body.plan.calorieGoal > 1200);

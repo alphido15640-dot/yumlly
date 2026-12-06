@@ -35,6 +35,16 @@ export function createApp(opts: {
     res.json({ ok: true, service: "yumlly-api", aiProvider: resolveAiProvider() });
   });
 
+  // For an uptime monitor: keeps the server awake and the database active, and fails loudly if the database is down.
+  app.get("/health/db", async (_req, res) => {
+    try {
+      await opts.db.one("SELECT 1 AS ok");
+      res.json({ ok: true, database: true });
+    } catch {
+      res.status(503).json({ ok: false, database: false });
+    }
+  });
+
   // Photo URLs contain random UUIDs, so they act as unguessable links.
   app.get("/uploads/:name", async (req, res) => {
     const file = await opts.db.one<{ mime: string; data: Uint8Array }>("SELECT mime, data FROM uploads WHERE name = ?", req.params.name);
