@@ -8,6 +8,7 @@ import { createApp } from "../src/app.js";
 import { parseOffProduct, type ProductFetcher } from "../src/barcode.js";
 import { Db } from "../src/db.js";
 import { createNotifier, ExpoPushSender, localPartsIn, MemoryPushSender, runStreakReminders } from "../src/push.js";
+import { runReminders } from "../src/reminders.js";
 
 process.env.AI_PROVIDER = "demo";
 
@@ -189,6 +190,80 @@ describe("report and block", () => {
     assert.equal((await call("GET", "/blocks", { token: safeana.token })).body.users.length, 0);
     // Unblocking does not bring the friendship back.
     assert.equal((await call("GET", `/users/${safeeli.name}`, { token: safeana.token })).body.relation, "none");
+  });
+});
+
+describe("reminders", () => {
+  const at = (hhmm: string, day = "2026-12-07") => new Date(`${day}T${hhmm}:00Z`); // the user's zone is UTC
+  const phone = "ExponentPushToken[reminderdevice0001]";
+  let token: string;
+  let userId: string;
+
+  before(async () => {
+    const me = await signup("reminded");
+    token = me.token;
+    userId = me.id;
+    await call("POST", "/me/push-tokens", { token, body: { token: phone, platform: "android", timezone: "UTC" } });
+    // They log meals and water and walk, so all three kinds apply, but yesterday only.
+    const yesterday = { "x-local-datetime": "2026-12-06T12:00" };
+    await call("POST", "/meals", { token, headers: yesterday, body: { day: "2026-12-06", mealType: "lunch", title: "Dal", totals: { calories: 300, protein: 12, carbs: 40, fat: 8 }, source: "manual" } });
+    await call("POST", "/water", { token, headers: yesterday, body: { deltaMl: 1500, day: "2026-12-06" } });
+    await call("PUT", "/activities/phone-steps", { token, headers: yesterday, body: { day: "2026-12-06", steps: 4000 } });
+    sender.sent.length = 0;
+  });
+
+  const sentKinds = () => sender.sent.filter((m) => m.to === phone).map((m) => String(m.data?.type));
+
+  it("stays quiet at night and before the window opens", async () => {
+    assert.equal(await runReminders(db, notifier, { now: at("07:30") }), 0);
+    assert.equal(await runReminders(db, notifier, { now: at("12:00") }), 0);
+    assert.equal(await runReminders(db, notifier, { now: at("22:00") }), 0);
+  });
+
+  it("sends each reminder once, spaced out, and never more than three a day", async () => {
+    assert.equal(await runReminders(db, notifier, { now: at("14:00") }), 1);
+    assert.equal(await runReminders(db, notifier, { now: at("14:10") }), 0, "once per kind, and spaced out");
+    assert.equal(await runReminders(db, notifier, { now: at("16:00") }), 1, "the water window opens");
+    assert.equal(await runReminders(db, notifier, { now: at("17:00") }), 0, "90 minutes have not passed");
+    assert.equal(await runReminders(db, notifier, { now: at("18:00") }), 1, "the movement window opens");
+    assert.equal(await runReminders(db, notifier, { now: at("19:30") }), 0, "everything has been sent");
+    await notifier.idle();
+    assert.deepEqual(sentKinds(), ["reminder_meals", "reminder_water", "reminder_move"]);
+    const bodies = sender.sent.filter((m) => m.to === phone).map((m) => m.body);
+    assert.match(bodies[0], /No meal logged yet today/);
+    assert.match(bodies[1], /0\.0 of 2\.5 L/);
+    assert.match(bodies[2], /No steps yet today/);
+  });
+
+  it("skips what is already going well, and what the person does not use", async () => {
+    const day = "2026-12-08";
+    const today = { "x-local-datetime": `${day}T12:00` };
+    sender.sent.length = 0;
+    await call("POST", "/meals", { token, headers: today, body: { day, mealType: "lunch", title: "Rice", totals: { calories: 400, protein: 10, carbs: 60, fat: 8 }, source: "manual" } });
+    await call("POST", "/water", { token, headers: today, body: { deltaMl: 1500, day } });
+    await call("PUT", "/activities/phone-steps", { token, headers: today, body: { day, steps: 6000 } });
+    assert.equal(await runReminders(db, notifier, { now: at("14:00", day) }), 0, "a meal is already logged");
+    assert.equal(await runReminders(db, notifier, { now: at("16:30", day) }), 0, "over half the water is drunk");
+    assert.equal(await runReminders(db, notifier, { now: at("18:30", day) }), 0, "plenty of steps");
+
+    // Someone who has never logged water gets no water reminder.
+    const quiet = await signup("noreminders");
+    const quietPhone = "ExponentPushToken[quietdevice00000001]";
+    await call("POST", "/me/push-tokens", { token: quiet.token, body: { token: quietPhone, platform: "android", timezone: "UTC" } });
+    await runReminders(db, notifier, { now: at("17:00", "2026-12-09") });
+    await notifier.idle();
+    assert.equal(sender.sent.filter((m) => m.to === quietPhone).length, 0, "nothing for someone who uses none of these");
+    assert.ok(sender.sent.some((m) => m.to === phone), "while the person who does use water gets theirs");
+  });
+
+  it("can be switched off", async () => {
+    const day = "2026-12-10";
+    sender.sent.length = 0;
+    assert.equal((await call("PATCH", "/me", { token, body: { notifications: { reminders: false } } })).body.user.notifications.reminders, false);
+    await db.run("DELETE FROM reminder_log WHERE user_id = ?", userId);
+    assert.equal(await runReminders(db, notifier, { now: at("14:00", day) }), 0);
+    await call("PATCH", "/me", { token, body: { notifications: { reminders: true } } });
+    assert.equal(await runReminders(db, notifier, { now: at("14:00", day) }), 1, "the meal reminder is back");
   });
 });
 
@@ -379,7 +454,7 @@ describe("push notifications", () => {
     assert.equal(me.body.user.timezone, "Europe/Berlin");
     const bad = await call("GET", "/me", { token: ben.token, headers: { "x-timezone": "Mars/Olympus" } });
     assert.equal(bad.body.user.timezone, "Europe/Berlin");
-    assert.deepEqual(me.body.user.notifications, { social: true, nudges: true, streaks: true });
+    assert.deepEqual(me.body.user.notifications, { social: true, nudges: true, streaks: true, reminders: true });
   });
 
   it("pushes reactions and comments to the author's devices with deep-link data", async () => {

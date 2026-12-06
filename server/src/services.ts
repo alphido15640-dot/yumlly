@@ -33,6 +33,7 @@ export type UserRow = {
   notify_social: number;
   notify_nudges: number;
   notify_streaks: number;
+  notify_reminders: number;
   last_streak_reminder_day: string | null;
   /** Streak freezes in stock. */
   freezes: number;
@@ -90,7 +91,8 @@ export function toMe(u: UserRow) {
     notifications: {
       social: Boolean(u.notify_social),
       nudges: Boolean(u.notify_nudges),
-      streaks: Boolean(u.notify_streaks)
+      streaks: Boolean(u.notify_streaks),
+      reminders: Boolean(u.notify_reminders)
     }
   };
 }

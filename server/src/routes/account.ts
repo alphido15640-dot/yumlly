@@ -48,7 +48,7 @@ const PatchMeInput = z.object({
   avatarColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   profile: ProfileInput.optional(),
   notifications: z
-    .object({ social: z.boolean().optional(), nudges: z.boolean().optional(), streaks: z.boolean().optional() })
+    .object({ social: z.boolean().optional(), nudges: z.boolean().optional(), streaks: z.boolean().optional(), reminders: z.boolean().optional() })
     .optional(),
   goals: z
     .object({
@@ -163,6 +163,7 @@ export function accountRoutes({ db, auth, notifier }: Ctx) {
         if (n.social !== undefined) (await db.run("UPDATE users SET notify_social = ? WHERE id = ?", n.social, id));
         if (n.nudges !== undefined) (await db.run("UPDATE users SET notify_nudges = ? WHERE id = ?", n.nudges, id));
         if (n.streaks !== undefined) (await db.run("UPDATE users SET notify_streaks = ? WHERE id = ?", n.streaks, id));
+        if (n.reminders !== undefined) (await db.run("UPDATE users SET notify_reminders = ? WHERE id = ?", n.reminders, id));
       }
     }));
     res.json({ user: toMe((await getUser(db, id))) });

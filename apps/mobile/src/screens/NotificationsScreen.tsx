@@ -16,7 +16,10 @@ const ICON: Record<string, IconName> = {
   friend_accepted: "people-outline",
   streak: "flame-outline",
   streak_freeze: "snow-outline",
-  streak_lost: "leaf-outline"
+  streak_lost: "leaf-outline",
+  reminder_meals: "restaurant-outline",
+  reminder_water: "water-outline",
+  reminder_move: "walk-outline"
 };
 
 export function NotificationsScreen() {

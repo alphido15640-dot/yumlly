@@ -34,7 +34,7 @@ export type Profile = {
   streakGoal: number;
 };
 
-export type NotificationPrefs = { social: boolean; nudges: boolean; streaks: boolean };
+export type NotificationPrefs = { social: boolean; nudges: boolean; streaks: boolean; reminders: boolean };
 
 export type Me = PublicUser & {
   email: string;

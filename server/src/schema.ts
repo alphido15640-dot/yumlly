@@ -260,8 +260,24 @@ ALTER TABLE streak_freezes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE badges_earned ENABLE ROW LEVEL SECURITY;
 `;
 
+/** Daily reminders for water, movement and meals, at most one of each per day. */
+const REMINDERS = `
+ALTER TABLE users ADD COLUMN notify_reminders INTEGER NOT NULL DEFAULT 1;
+
+CREATE TABLE reminder_log (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, day, kind)
+);
+
+ALTER TABLE reminder_log ENABLE ROW LEVEL SECURITY;
+`;
+
 export const MIGRATIONS: string[] = [
   INITIAL + TABLES.map((t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`).join("\n"),
   SAFETY,
-  GAME
+  GAME,
+  REMINDERS
 ];

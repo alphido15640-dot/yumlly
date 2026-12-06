@@ -1,6 +1,7 @@
 import { setGeminiRelay } from "./ai/gemini.js";
 import { createApp } from "./app.js";
 import { runSettlements } from "./gamification.js";
+import { runReminders } from "./reminders.js";
 import { openFoodFactsFetcher } from "./barcode.js";
 import { config, resolveAiProvider } from "./config.js";
 import { Db } from "./db.js";
@@ -35,6 +36,9 @@ const reminderTimer = setInterval(() => {
   runStreakReminders(db, notifier, { fromHour: config.push.streakReminderHour })
     .then((n) => n && console.log(`[push] sent ${n} streak reminder(s)`))
     .catch((err) => console.warn("[push] reminder job failed:", (err as Error).message));
+  runReminders(db, notifier)
+    .then((n) => n && console.log(`[push] sent ${n} reminder(s)`))
+    .catch((err) => console.warn("[push] reminders failed:", (err as Error).message));
   runSettlements(db, notifier)
     .then((n) => n && console.log(`[game] settled ${n} streak(s)`))
     .catch((err) => console.warn("[game] settlement failed:", (err as Error).message));

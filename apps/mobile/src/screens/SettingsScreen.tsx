@@ -228,7 +228,8 @@ function BlockedPeople() {
 }
 
 const PREFS: Array<{ key: keyof NotificationPrefs; label: string; hint: string }> = [
-  { key: "streaks", label: "Streak reminders", hint: "8 pm heads-up if a streak is about to end" },
+  { key: "streaks", label: "Streak alerts", hint: "8 pm heads-up if a streak is about to end, and when a freeze is used" },
+  { key: "reminders", label: "Daily reminders", hint: "Meals, water and movement. At most 3 a day, only for what you use, never at night" },
   { key: "nudges", label: "Nudges", hint: "When a friend pokes you to snap" },
   { key: "social", label: "Friends activity", hint: "Reactions, comments and friend requests" }
 ];
@@ -236,7 +237,7 @@ const PREFS: Array<{ key: keyof NotificationPrefs; label: string; hint: string }
 function NotificationSettings() {
   const nav = useNav();
   const { me, bump } = useSession();
-  const [prefs, setPrefs] = useState<NotificationPrefs>(me?.notifications ?? { social: true, nudges: true, streaks: true });
+  const [prefs, setPrefs] = useState<NotificationPrefs>(me?.notifications ?? { social: true, nudges: true, streaks: true, reminders: true });
   const [permission, setPermission] = useState<PushPermission | null>(null);
   const [busy, setBusy] = useState(false);
   const support = pushSupport();

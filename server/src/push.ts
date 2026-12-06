@@ -66,7 +66,7 @@ export const EXPO_TOKEN_RE = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,}\]$/;
 
 // ---- Notifier ----------------------------------------------------------------
 
-export type PushCategory = "social" | "nudges" | "streaks";
+export type PushCategory = "social" | "nudges" | "streaks" | "reminders";
 
 const CATEGORY_BY_TYPE: Record<string, PushCategory> = {
   reaction: "social",
@@ -76,13 +76,17 @@ const CATEGORY_BY_TYPE: Record<string, PushCategory> = {
   nudge: "nudges",
   streak: "streaks",
   streak_freeze: "streaks",
-  streak_lost: "streaks"
+  streak_lost: "streaks",
+  reminder_meals: "reminders",
+  reminder_water: "reminders",
+  reminder_move: "reminders"
 };
 
-const PREF_COLUMN: Record<PushCategory, "notify_social" | "notify_nudges" | "notify_streaks"> = {
+const PREF_COLUMN: Record<PushCategory, "notify_social" | "notify_nudges" | "notify_streaks" | "notify_reminders"> = {
   social: "notify_social",
   nudges: "notify_nudges",
-  streaks: "notify_streaks"
+  streaks: "notify_streaks",
+  reminders: "notify_reminders"
 };
 
 export type NotifyInput = {
@@ -225,7 +229,8 @@ export async function runStreakReminders(db: Db, notifier: Notifier, opts: { now
       const others = duos.length > 1 ? ` and ${duos.length - 1} more` : "";
       body = `Snap today to keep your ${duos[0].duo.current}-day streak with ${top}${others} going.`;
     } else {
-      body = `Your ${personal.current}-day streak ends at midnight. Log anything to keep it going.`;
+      const spare = u.freezes > 0 ? ` You have ${u.freezes} freeze${u.freezes === 1 ? "" : "s"} ready if you miss it.` : "";
+      body = `Your ${personal.current}-day streak ends at midnight. Log a meal to keep it going.${spare}`;
     }
     (await db.run("UPDATE users SET last_streak_reminder_day = ? WHERE id = ?", day, u.id));
     await notifier.push(u.id, "streaks", { title: "Your streak ends tonight", body, data: { type: "streak" } });

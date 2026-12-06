@@ -93,7 +93,7 @@ function MainApp() {
         else if (data.type === "friend_accepted" && data.username) {
           popToTabs();
           push({ name: "profile", params: { username: data.username } });
-        } else if (data.type === "nudge" || data.type === "streak") popToTabs("snap");
+        } else if (data.type === "nudge" || data.type === "streak" || data.type === "reminder_meals") popToTabs("snap");
         else setTab("today");
       }),
     [push, setTab, popToTabs]
